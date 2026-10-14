@@ -44,7 +44,7 @@ Run `git status` after committing. If more files show as modified (Unity sometim
 
 ## House layout and scale
 
-The house shell (floors, walls, doorways, decorative closed doors) lives in Assets/Scenes/House.unity under the House object. It is built at 2x scale from the initial drawng. Further modifications should be discussed as a group: one grid square on the floorplan is 2 m. Units are meters. The origin is the bottom-left corner of the hallway, x goes right, z goes up the floorplan.
+The house shell (floors, walls, doorways, decorative closed doors) lives in Assets/Scenes/House.unity under the House object. It is built at 2x scale from the initial drawing. Further modifications should be discussed as a group: one grid square on the floorplan is 2 m. Units are meters. The origin is the bottom-left corner of the hallway, x goes right, z goes up the floorplan.
 
 Room corners (x, z) for prefab origins:
 

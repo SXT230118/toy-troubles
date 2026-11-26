@@ -18,6 +18,7 @@ namespace ToyTroubles.Player
     //   Jump           trigger  fired on take-off
     //   FreeFall       bool     true after falling off a ledge for FallTimeout seconds
     //   JumpAnimSpeed  float    stretches the Jump clip to the time spent in the air
+    //   LocomotionAnimSpeed  float  playback speed of the idle/walk/run blend (WalkCycleSpeed..RunCycleSpeed)
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(StarterAssetsInputs))]
     public class BearController : MonoBehaviour
@@ -83,6 +84,12 @@ namespace ToyTroubles.Player
         [Tooltip("Speed the jump clip up or down so it lasts exactly as long as the jump")]
         public bool MatchJumpAnimationToAirTime = true;
 
+        [Tooltip("Playback speed of the walk cycle. Higher = quicker steps, so even short moves show both legs")]
+        [Range(0.5f, 3f)] public float WalkCycleSpeed = 1.8f;
+
+        [Tooltip("Playback speed of the run cycle")]
+        [Range(0.5f, 3f)] public float RunCycleSpeed = 1.4f;
+
         // state
         float _speed;
         float _animSpeed;
@@ -104,6 +111,7 @@ namespace ToyTroubles.Player
         static readonly int JumpId = Animator.StringToHash("Jump");
         static readonly int FreeFallId = Animator.StringToHash("FreeFall");
         static readonly int JumpAnimSpeedId = Animator.StringToHash("JumpAnimSpeed");
+        static readonly int LocomotionAnimSpeedId = Animator.StringToHash("LocomotionAnimSpeed");
         float _jumpClipLength = -1f;
         bool _stickRunToggled;
 
@@ -293,6 +301,11 @@ namespace ToyTroubles.Player
             _animSpeed = Mathf.Lerp(_animSpeed, _speed, Time.deltaTime * SpeedChangeRate);
             if (_animSpeed < 0.01f) _animSpeed = 0f;
             Animator.SetFloat(SpeedId, _animSpeed);
+            // idle at normal speed, walk cycle at WalkCycleSpeed, sliding to RunCycleSpeed as it speeds up to a run
+            float cycle = _animSpeed <= MoveSpeed
+                ? Mathf.Lerp(1f, WalkCycleSpeed, Mathf.InverseLerp(0f, MoveSpeed, _animSpeed))
+                : Mathf.Lerp(WalkCycleSpeed, RunCycleSpeed, Mathf.InverseLerp(MoveSpeed, SprintSpeed, _animSpeed));
+            Animator.SetFloat(LocomotionAnimSpeedId, cycle);
             Animator.SetBool(GroundedId, Grounded);
             Animator.SetBool(FreeFallId, !Grounded && !_jumping && _airTime > FallTimeout);
         }

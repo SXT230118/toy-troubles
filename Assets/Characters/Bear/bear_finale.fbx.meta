@@ -3,7 +3,27 @@ guid: 73b457582b9fb401cac5184be0758a3e
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material.012
+    second: {fileID: 2100000, guid: 947fc66a2948e4a9c9975208c9d4ba9a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Nose.002
+    second: {fileID: 2100000, guid: 116b13b7e8404481685c6ab8b2394bae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: eyes
+    second: {fileID: 2100000, guid: d3e9d407a9f6b415dbaa7400861f26e3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: fabric_brown
+    second: {fileID: 2100000, guid: fc84618eb542e48c29ece1df66d89a1b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

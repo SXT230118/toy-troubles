@@ -3123,6 +3123,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: BearPlayer
       objectReference: {fileID: 0}
+    - target: {fileID: 6448960545278604324, guid: 0668d0e2cdad74b74aed728c7ffa7892, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.1
+      objectReference: {fileID: 0}
     - target: {fileID: 6851723221138025916, guid: 0668d0e2cdad74b74aed728c7ffa7892, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.8566904

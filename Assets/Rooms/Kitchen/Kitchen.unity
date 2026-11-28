@@ -3275,7 +3275,16 @@ PrefabInstance:
       value: KitchenRoom
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 2008043216634754048, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
+    - {fileID: 1255422673820036019, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
+    - {fileID: 6739269374934906458, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
+    - {fileID: 3449545427145964346, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
+    - {fileID: 6480039296828608787, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
+    - {fileID: 2482407059120094861, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
+    - {fileID: 4345498711416616682, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
+    - {fileID: 1532480161018874260, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
+    - {fileID: 1404557147628195954, guid: 14153923fc33d694cbadd09a34846db0, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 14153923fc33d694cbadd09a34846db0, type: 3}

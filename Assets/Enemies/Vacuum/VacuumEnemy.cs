@@ -117,6 +117,12 @@ public class VacuumEnemy : MonoBehaviour
             return;
         }
 
+        // wait while intro plays
+        if (IntroSequence.Playing)
+        {
+            return;
+        }
+
         // look for bear until found
         if (_player == null)
         {

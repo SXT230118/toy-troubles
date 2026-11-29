@@ -1,9 +1,13 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
+using ToyTroubles.Player;
 
 public class IntroSequence : MonoBehaviour
 {
+    // true while intro plays, timers and enemies wait
+    public static bool Playing;
+
     [Header("Camera")]
     public Transform dryerCam;     // Cam_Dryer (the Cinemachine Camera)
     public Transform startPoint;   // inside the dryer
@@ -22,8 +26,37 @@ public class IntroSequence : MonoBehaviour
 
     public UnityEvent onIntroFinished;         // hook the game timer / UI here
 
+    // fills player lists by tag when left empty in inspector
+    private void FindPlayerParts()
+    {
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null)
+        {
+            return;
+        }
+
+        // bear controller is the script to lock during intro
+        if (disableDuringIntro == null || disableDuringIntro.Length == 0)
+        {
+            BearController controller = player.GetComponent<BearController>();
+            if (controller != null)
+            {
+                disableDuringIntro = new MonoBehaviour[] { controller };
+            }
+        }
+
+        // every skinned mesh on the bear is hidden until camera exits
+        if (hideUntilExit == null || hideUntilExit.Length == 0)
+        {
+            hideUntilExit = player.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        }
+    }
+
     IEnumerator Start()
     {
+        Playing = true;
+        FindPlayerParts();
+
         // Lock the player and hide the bear.
         foreach (var s in disableDuringIntro) s.enabled = false;
         foreach (var r in hideUntilExit) r.enabled = false;
@@ -46,7 +79,14 @@ public class IntroSequence : MonoBehaviour
 
         // Give control back and start the game.
         foreach (var s in disableDuringIntro) s.enabled = true;
+        Playing = false;
         onIntroFinished.Invoke();
+    }
+
+    // clear flag if object is destroyed mid intro
+    void OnDestroy()
+    {
+        Playing = false;
     }
 
     IEnumerator MoveCam(Transform from, Transform to, float duration)

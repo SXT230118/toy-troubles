@@ -101,8 +101,8 @@ MonoBehaviour:
   chaseSpeed: 1.1
   detectRange: 7
   loseRange: 10
-  catchDistance: 0.45
-  catchHeight: 0.25
+  catchDistance: 0.35
+  catchHeight: 0.12
   tetherRange: 12
   tetherSeconds: 8
   relocateRadius: 3

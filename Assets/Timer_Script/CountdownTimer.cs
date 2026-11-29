@@ -31,6 +31,10 @@ public class CountdownTimer : MonoBehaviour
     {
         if (timerFinished)
             return;
+
+        // wait while intro plays
+        if (IntroSequence.Playing)
+            return;
         
         if (timeRemaining > 0f)
         {

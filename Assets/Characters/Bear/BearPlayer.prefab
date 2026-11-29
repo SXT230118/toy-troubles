@@ -29,7 +29,7 @@ Transform:
   m_GameObject: {fileID: 409440041103628446}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
-  m_LocalPosition: {x: 2.9105432, y: 0.3918502, z: 13.176071}
+  m_LocalPosition: {x: 2.9055398, y: 0.576223, z: 13.158752}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -458,13 +458,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 029454486e3d84fa4bd2dfecc91c97c6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ToyTroubles.Player.BearController
-  MoveSpeed: 0.5499652
-  SprintSpeed: 1.4670322
+  MoveSpeed: 1.2
+  SprintSpeed: 3
   SpeedChangeRate: 10
   RotationSmoothTime: 0.12
   AirControl: 0.6
-  JumpHeight: 0.32997912
-  Gravity: -4.124739
+  JumpHeight: 0.5
+  Gravity: -8
   CoyoteTime: 0.1
   JumpBufferTime: 0.15
   JumpCooldown: 0.1
@@ -480,7 +480,9 @@ MonoBehaviour:
   BottomClamp: -30
   LockCameraPosition: 0
   Animator: {fileID: 1125727997063261790}
-  MatchJumpAnimationToAirTime: 1
+  MatchJumpAnimationToAirTime: 0
+  WalkCycleSpeed: 1.8
+  RunCycleSpeed: 1.4
 --- !u!1 &3212484987031108067
 GameObject:
   m_ObjectHideFlags: 0
@@ -509,7 +511,7 @@ Transform:
   m_GameObject: {fileID: 3212484987031108067}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: -0, w: 0}
-  m_LocalPosition: {x: 2.9105432, y: 0.3918502, z: 13.176071}
+  m_LocalPosition: {x: 2.9055398, y: 0.576223, z: 13.158752}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -571,10 +573,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineThirdPersonFollow
   Damping: {x: 0.1, y: 0.25, z: 0.3}
-  ShoulderOffset: {x: 0.2749826, y: 0, z: 0}
-  VerticalArmLength: 0
+  ShoulderOffset: {x: 0.3, y: 0, z: 0}
+  VerticalArmLength: 0.15
   CameraSide: 0.6
-  CameraDistance: 1.0999304
+  CameraDistance: 1.8
   AvoidObstacles:
     Enabled: 1
     CollisionFilter:
@@ -661,7 +663,7 @@ Transform:
   m_GameObject: {fileID: 7654418100002375447}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.375, z: 0}
+  m_LocalPosition: {x: 0, y: 1.5, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

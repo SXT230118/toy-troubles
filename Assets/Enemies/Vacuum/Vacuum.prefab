@@ -29,7 +29,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.7, y: 0.7, z: 0.7}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1281687452526415126}
@@ -72,7 +72,7 @@ NavMeshAgent:
   m_GameObject: {fileID: 236713515854257088}
   m_Enabled: 1
   m_AgentTypeID: -1372625422
-  m_Radius: 0.35
+  m_Radius: 0.26
   m_Speed: 3.5
   m_Acceleration: 10
   avoidancePriority: 50

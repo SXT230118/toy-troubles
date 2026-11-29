@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 4670571580653800739}
   - component: {fileID: 7751655024440079373}
   - component: {fileID: 8081708266831215467}
+  - component: {fileID: 8081708266831215999}
   m_Layer: 0
   m_Name: SM_LPI_Storage_Box_01
   m_TagString: Untagged
@@ -113,3 +114,24 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -1222754330085515337, guid: 2fdc1f7868a437869645f6a980099bdb, type: 3}
+--- !u!65 &8081708266831215999
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 128588459068978479}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.36, y: 0.2, z: 0.301}
+  m_Center: {x: 0, y: 0.1, z: 0}

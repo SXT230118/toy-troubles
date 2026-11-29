@@ -1,0 +1,21 @@
+Vacuum enemy (roomba)
+- scripts
+	- VacuumEnemy.cs - NavMeshAgent states, patrol / chase / lurk / caught, tether back to bear
+	- FloorTimer.cs - one per scene, fills while bear on floor, drains on furniture, event at limit
+	- Editor/VacuumBuilder.cs - menu Tools > Vacuum
+- events (hook game over here)
+	- VacuumEnemy.OnCaughtPlayer
+	- FloorTimer.OnLimitReached
+- needs
+	- baked NavMesh, NavMeshSurface set to agent type Roomba (ProjectSettings/NavMeshAreas.asset, step height 0.05)
+	- one FloorTimer object in scene
+	- bear tagged Player
+	- floor top at y 0 (FloorTimer.floorY)
+- make test scene
+	- Tools > Vacuum > Create Vacuum Prefab
+	- Tools > Vacuum > Build Test Scene
+	- test scene needs bear files (BearPlayer prefab, StarterAssets inputs) and Cinemachine package, not in this branch
+- bear numbers used in testing
+	- move 1.2, sprint 3.0, jump 0.9, gravity -8, match jump animation off
+	- vacuum patrol 0.45, chase 1.1, search 0.8, detect 7, lose 10, tether 12 m for 8 s
+- tune on Vacuum prefab, keep chase speed under bear sprint speed

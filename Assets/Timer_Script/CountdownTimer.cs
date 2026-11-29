@@ -1,11 +1,15 @@
 using UnityEngine;
 using TMPro;
+using UnityEngine.Events;
 
 public class CountdownTimer : MonoBehaviour
 {
     public float startingTime = 300f; // 5 minutes
     public TextMeshProUGUI timerText;
     public GameObject timeUpText;
+
+    // fires once when time hits zero, GameManager listens
+    public UnityEvent OnTimeUp;
 
     private float timeRemaining;
     private bool timerFinished = false;
@@ -44,6 +48,8 @@ public class CountdownTimer : MonoBehaviour
             {
                 timeUpText.SetActive(true);
             }
+
+            OnTimeUp.Invoke();
         }
     }
 

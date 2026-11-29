@@ -1,0 +1,50 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+// menu Tools > Game > Add Game Rules and Win Zone
+// adds GameRules and WinZone to the open scene, safe to run twice
+public static class GameSetup
+{
+    [MenuItem("Tools/Game/Add Game Rules and Win Zone")]
+    public static void AddAll()
+    {
+        // GameRules object holds the floor timer and manager
+        GameObject rules = null;
+        FloorTimer existingTimer = Object.FindAnyObjectByType<FloorTimer>();
+        if (existingTimer != null)
+        {
+            rules = existingTimer.gameObject;
+        }
+
+        if (rules == null)
+        {
+            rules = new GameObject("GameRules");
+            Undo.RegisterCreatedObjectUndo(rules, "Create GameRules");
+            rules.AddComponent<FloorTimer>();
+        }
+
+        if (rules.GetComponent<GameManager>() == null)
+        {
+            Undo.AddComponent<GameManager>(rules);
+        }
+
+        // WinZone covers the bedroom, x 16.5 to 21.5 and z 0.5 to 5.5
+        WinZone existingZone = Object.FindAnyObjectByType<WinZone>();
+        if (existingZone == null)
+        {
+            GameObject zone = new GameObject("WinZone");
+            Undo.RegisterCreatedObjectUndo(zone, "Create WinZone");
+            zone.transform.position = new Vector3(19f, 1.5f, 3f);
+
+            BoxCollider box = zone.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = new Vector3(5f, 3f, 5f);
+
+            zone.AddComponent<WinZone>();
+        }
+
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("GameSetup: GameRules and WinZone ready, save the scene");
+    }
+}

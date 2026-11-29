@@ -458,13 +458,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 029454486e3d84fa4bd2dfecc91c97c6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ToyTroubles.Player.BearController
-  MoveSpeed: 1.2
-  SprintSpeed: 3
+  MoveSpeed: 0.5499652
+  SprintSpeed: 1.4670322
   SpeedChangeRate: 10
   RotationSmoothTime: 0.12
   AirControl: 0.6
-  JumpHeight: 0.5
-  Gravity: -8
+  JumpHeight: 0.32997912
+  Gravity: -4.124739
   CoyoteTime: 0.1
   JumpBufferTime: 0.15
   JumpCooldown: 0.1

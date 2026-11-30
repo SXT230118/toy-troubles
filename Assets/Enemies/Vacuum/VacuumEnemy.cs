@@ -156,6 +156,19 @@ public class VacuumEnemy : MonoBehaviour
             return;
         }
 
+        // standing on top of the roomba also counts as caught
+        // roomba sits on Ignore Raycast layer so check all layers
+        RaycastHit under;
+        Vector3 feet = _player.transform.position + Vector3.up * 0.05f;
+        if (Physics.Raycast(feet, Vector3.down, out under, 0.15f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (under.transform.IsChildOf(transform))
+            {
+                CatchBear();
+                return;
+            }
+        }
+
         switch (_state)
         {
             case State.Patrol:

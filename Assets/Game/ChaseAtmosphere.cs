@@ -97,6 +97,12 @@ public class ChaseAtmosphere : MonoBehaviour
             }
         }
 
+        // calm down once the bear wins
+        if (GameManager.Instance != null && GameManager.Instance.Current == GameManager.State.Won)
+        {
+            chased = false;
+        }
+
         // fade toward target, unscaled so it works while paused
         float target = chased ? 1f : 0f;
         _blend = Mathf.MoveTowards(_blend, target, fadeSpeed * Time.unscaledDeltaTime);

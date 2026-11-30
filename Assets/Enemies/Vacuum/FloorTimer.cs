@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
+using ToyTroubles.Player;
 
 // tracks how long the bear stays on the floor
 // fills on floor, drains on furniture, fires an event at the limit
@@ -56,6 +57,9 @@ public class FloorTimer : MonoBehaviour
     // true after event fired so it only fires once
     private bool _fired;
 
+    // bear movement script, tells if feet are on something
+    private BearController _bear;
+
     void Update()
     {
         // wait while intro plays
@@ -68,7 +72,20 @@ public class FloorTimer : MonoBehaviour
         if (_player == null)
         {
             _player = GameObject.FindGameObjectWithTag("Player");
+            if (_player != null)
+            {
+                _bear = _player.GetComponentInChildren<BearController>();
+            }
+
             return;
+        }
+
+        // only change the answer while standing on something
+        // in the air the last answer holds, so a jump between two objects never counts as floor
+        bool airborne = false;
+        if (_bear != null)
+        {
+            airborne = !_bear.Grounded;
         }
 
         // ray starts just above feet, inside the bear capsule so it is ignored
@@ -77,7 +94,7 @@ public class FloorTimer : MonoBehaviour
         bool found = Physics.Raycast(origin, Vector3.down, out hit, rayLength, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
         // nothing below means mid air or falling, keep last answer
-        if (found)
+        if (found && !airborne)
         {
             BearOnFloor = hit.point.y <= floorY + floorTolerance;
         }

@@ -28,7 +28,13 @@ public class VacuumEnemy : MonoBehaviour
     [Header("Ranges")]
 
     // start chasing inside this flat distance
-    public float detectRange = 7f;
+    public float detectRange = 4.5f;
+
+    // walls block sight so it cannot spot the bear through them
+    public bool requireLineOfSight = true;
+
+    // height of the sight line, above box tops but below walls
+    public float sightHeight = 0.35f;
 
     // give up chase past this flat distance
     public float loseRange = 10f;
@@ -197,7 +203,7 @@ public class VacuumEnemy : MonoBehaviour
     // wander around start point, switch to chase when bear is close on the floor
     private void UpdatePatrol(bool bearOnFloor, float flatDistance)
     {
-        if (bearOnFloor && flatDistance < detectRange)
+        if (bearOnFloor && flatDistance < detectRange && CanSeeBear())
         {
             EnterChase();
             return;
@@ -247,6 +253,33 @@ public class VacuumEnemy : MonoBehaviour
                 PickPatrolPoint();
             }
         }
+    }
+
+    // true if nothing solid sits between roomba and bear
+    private bool CanSeeBear()
+    {
+        if (!requireLineOfSight)
+        {
+            return true;
+        }
+
+        // line from roomba to bear at sight height
+        Vector3 from = transform.position + Vector3.up * sightHeight;
+        Vector3 to = _player.transform.position + Vector3.up * sightHeight;
+
+        RaycastHit hit;
+        if (!Physics.Linecast(from, to, out hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            return true;
+        }
+
+        // hitting the bear or the roomba itself still counts as clear
+        if (hit.transform.IsChildOf(transform) || hit.transform.IsChildOf(_player.transform) || hit.transform == _player.transform)
+        {
+            return true;
+        }
+
+        return false;
     }
 
     // follow the bear while it stays on the floor

@@ -1,0 +1,138 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+// tints the house red and darkens the edges while a roomba chases the bear
+// put on GameRules, finds roombas, lights and the global volume by itself
+public class ChaseAtmosphere : MonoBehaviour
+{
+    [Header("Look while chased")]
+
+    // light color blends toward this
+    public Color chaseTint = new Color(1f, 0.25f, 0.2f);
+
+    // how far lights blend toward the tint, 0 to 1
+    [Range(0f, 1f)]
+    public float tintAmount = 0.6f;
+
+    // lights get this much dimmer while chased, 1 means no change
+    [Range(0.2f, 1f)]
+    public float dimFactor = 0.75f;
+
+    // vignette strength while chased
+    [Range(0f, 1f)]
+    public float vignetteAmount = 0.45f;
+
+    // pulse speed of the vignette, 0 for steady
+    public float pulseSpeed = 4f;
+
+    [Header("Timing")]
+
+    // how fast the look fades in and out
+    public float fadeSpeed = 3f;
+
+    // roombas in the scene
+    private VacuumEnemy[] _enemies;
+
+    // all lights and their starting values
+    private Light[] _lights;
+    private Color[] _baseColors;
+    private float[] _baseIntensities;
+
+    // ambient color at start
+    private Color _baseAmbient;
+
+    // vignette override on the global volume
+    private Vignette _vignette;
+
+    // 0 calm, 1 fully chased
+    private float _blend;
+
+    void Start()
+    {
+        // find roombas and lights
+        _enemies = FindObjectsByType<VacuumEnemy>();
+        _lights = FindObjectsByType<Light>();
+
+        // remember starting light values
+        _baseColors = new Color[_lights.Length];
+        _baseIntensities = new float[_lights.Length];
+        for (int i = 0; i < _lights.Length; i++)
+        {
+            _baseColors[i] = _lights[i].color;
+            _baseIntensities[i] = _lights[i].intensity;
+        }
+
+        _baseAmbient = RenderSettings.ambientLight;
+
+        // vignette lives on a global volume, add one if the profile has none
+        Volume volume = FindAnyObjectByType<Volume>();
+        if (volume != null && volume.profile != null)
+        {
+            if (!volume.profile.TryGet(out _vignette))
+            {
+                _vignette = volume.profile.Add<Vignette>(true);
+            }
+
+            _vignette.active = true;
+            _vignette.color.overrideState = true;
+            _vignette.color.value = Color.black;
+            _vignette.intensity.overrideState = true;
+            _vignette.intensity.value = 0f;
+            _vignette.smoothness.overrideState = true;
+            _vignette.smoothness.value = 0.6f;
+        }
+    }
+
+    void Update()
+    {
+        // any roomba chasing right now
+        bool chased = false;
+        for (int i = 0; i < _enemies.Length; i++)
+        {
+            if (_enemies[i] != null && _enemies[i].IsChasing)
+            {
+                chased = true;
+                break;
+            }
+        }
+
+        // fade toward target, unscaled so it works while paused
+        float target = chased ? 1f : 0f;
+        _blend = Mathf.MoveTowards(_blend, target, fadeSpeed * Time.unscaledDeltaTime);
+
+        // lights shift to red and dim
+        for (int i = 0; i < _lights.Length; i++)
+        {
+            if (_lights[i] == null)
+            {
+                continue;
+            }
+
+            Color tinted = Color.Lerp(_baseColors[i], chaseTint, tintAmount);
+            _lights[i].color = Color.Lerp(_baseColors[i], tinted, _blend);
+            _lights[i].intensity = Mathf.Lerp(_baseIntensities[i], _baseIntensities[i] * dimFactor, _blend);
+        }
+
+        // ambient shifts too
+        RenderSettings.ambientLight = Color.Lerp(_baseAmbient, _baseAmbient * chaseTint, _blend);
+
+        // vignette pulses
+        if (_vignette != null)
+        {
+            float pulse = 1f;
+            if (pulseSpeed > 0f)
+            {
+                pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * pulseSpeed);
+            }
+
+            _vignette.intensity.value = vignetteAmount * _blend * pulse;
+        }
+    }
+
+    // put values back when leaving the scene
+    void OnDestroy()
+    {
+        RenderSettings.ambientLight = _baseAmbient;
+    }
+}

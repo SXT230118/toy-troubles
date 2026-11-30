@@ -94,6 +94,15 @@ public class VacuumEnemy : MonoBehaviour
     private float _farTimer;
     private bool _relocating;
 
+    // true while this roomba is chasing the bear
+    public bool IsChasing
+    {
+        get
+        {
+            return _state == State.Chase;
+        }
+    }
+
     void Start()
     {
         // agent on this object

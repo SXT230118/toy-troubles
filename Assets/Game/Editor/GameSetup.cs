@@ -29,6 +29,12 @@ public static class GameSetup
             Undo.AddComponent<GameManager>(rules);
         }
 
+        // chase lighting lives on the same object
+        if (rules.GetComponent<ChaseAtmosphere>() == null)
+        {
+            Undo.AddComponent<ChaseAtmosphere>(rules);
+        }
+
         // WinZone covers the bedroom, x 16.5 to 21.5 and z 0.5 to 5.5
         WinZone existingZone = Object.FindAnyObjectByType<WinZone>();
         if (existingZone == null)

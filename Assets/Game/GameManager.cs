@@ -77,6 +77,7 @@ public class GameManager : MonoBehaviour
         // build the extra line before the game freezes
         _winDetails = BuildWinDetails();
         FreezeGame();
+        ToyTroubles.Audio.BackgroundMusic.PlayVictory();
     }
 
     // called by any lose event

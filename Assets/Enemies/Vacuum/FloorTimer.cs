@@ -26,6 +26,10 @@ public class FloorTimer : MonoBehaviour
     // how far down to look for a surface under the bear
     public float rayLength = 3f;
 
+    // side rays sit this far from the bear center, about the body radius
+    // catches standing on the edge of a box with the center past it
+    public float footRadius = 0.09f;
+
     [Header("Events")]
 
     // fires once when timer fills, hook game over here later
@@ -88,15 +92,49 @@ public class FloorTimer : MonoBehaviour
             airborne = !_bear.Grounded;
         }
 
-        // ray starts just above feet, inside the bear capsule so it is ignored
-        Vector3 origin = _player.transform.position + Vector3.up * 0.05f;
-        RaycastHit hit;
-        bool found = Physics.Raycast(origin, Vector3.down, out hit, rayLength, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        // five rays, one at the center and four around the feet
+        // any ray landing on furniture means the bear stands on furniture
+        Vector3 center = _player.transform.position + Vector3.up * 0.05f;
+        Vector3[] offsets = new Vector3[]
+        {
+            Vector3.zero,
+            new Vector3(footRadius, 0f, 0f),
+            new Vector3(-footRadius, 0f, 0f),
+            new Vector3(0f, 0f, footRadius),
+            new Vector3(0f, 0f, -footRadius)
+        };
+
+        // true once any ray found a surface
+        bool found = false;
+
+        // true until a ray lands on something above floor height
+        bool allFloor = true;
+
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            RaycastHit hit;
+            bool hitSomething = Physics.Raycast(center + offsets[i], Vector3.down, out hit, rayLength, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+            // nothing under this ray, skip it
+            if (!hitSomething)
+            {
+                continue;
+            }
+
+            found = true;
+
+            // surface above floor height means furniture
+            if (hit.point.y > floorY + floorTolerance)
+            {
+                allFloor = false;
+            }
+        }
 
         // nothing below means mid air or falling, keep last answer
+        // in the air the last answer holds too
         if (found && !airborne)
         {
-            BearOnFloor = hit.point.y <= floorY + floorTolerance;
+            BearOnFloor = allFloor;
         }
 
         // fill on floor

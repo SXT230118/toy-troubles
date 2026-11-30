@@ -44,6 +44,21 @@ public static class GameSetup
             zone.AddComponent<WinZone>();
         }
 
+        // FallZone is a big flat trigger under the whole house
+        FallZone existingFall = Object.FindAnyObjectByType<FallZone>();
+        if (existingFall == null)
+        {
+            GameObject fall = new GameObject("FallZone");
+            Undo.RegisterCreatedObjectUndo(fall, "Create FallZone");
+            fall.transform.position = new Vector3(10f, -3f, 8f);
+
+            BoxCollider fallBox = fall.AddComponent<BoxCollider>();
+            fallBox.isTrigger = true;
+            fallBox.size = new Vector3(80f, 1f, 80f);
+
+            fall.AddComponent<FallZone>();
+        }
+
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("GameSetup: GameRules and WinZone ready, save the scene");
     }

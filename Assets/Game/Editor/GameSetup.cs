@@ -68,4 +68,99 @@ public static class GameSetup
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("GameSetup: GameRules and WinZone ready, save the scene");
     }
+
+    // menu Tools > Game > Add Collectible Manager
+    // puts the toy rules on GameRules, safe to run twice
+    [MenuItem("Tools/Game/Add Collectible Manager")]
+    public static void AddCollectibleManager()
+    {
+        // GameRules is the object that holds the floor timer
+        FloorTimer timer = Object.FindAnyObjectByType<FloorTimer>();
+        if (timer == null)
+        {
+            Debug.LogWarning("GameSetup: no GameRules found, run Add Game Rules and Win Zone first");
+            return;
+        }
+
+        GameObject rules = timer.gameObject;
+        if (rules.GetComponent<CollectibleManager>() == null)
+        {
+            Undo.AddComponent<CollectibleManager>(rules);
+        }
+
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("GameSetup: CollectibleManager ready, save the scene");
+    }
+
+    // menu Tools > Game > Make Selected Into Collectibles
+    // select toy objects in the Hierarchy first
+    [MenuItem("Tools/Game/Make Selected Into Collectibles")]
+    public static void MakeSelectedCollectibles()
+    {
+        int count = 0;
+
+        foreach (GameObject toy in Selection.gameObjects)
+        {
+            // add the pickup script once
+            if (toy.GetComponent<Collectible>() == null)
+            {
+                Undo.AddComponent<Collectible>(toy);
+            }
+
+            // find the visible size of the toy, so the pickup area fits it
+            Renderer[] renderers = toy.GetComponentsInChildren<Renderer>();
+            Bounds bounds = new Bounds(toy.transform.position, Vector3.zero);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                bounds.Encapsulate(renderers[i].bounds);
+            }
+
+            // trigger sphere centered on the toy, at least 0.25 wide so it is easy to grab
+            SphereCollider sphere = toy.GetComponent<SphereCollider>();
+            if (sphere == null)
+            {
+                sphere = Undo.AddComponent<SphereCollider>(toy);
+            }
+
+            sphere.isTrigger = true;
+            sphere.center = toy.transform.InverseTransformPoint(bounds.center);
+
+            // radius is in local units, so divide by the toy scale
+            float scale = Mathf.Max(toy.transform.lossyScale.x, 0.0001f);
+            sphere.radius = Mathf.Max(bounds.extents.magnitude, 0.25f) / scale;
+
+            count++;
+        }
+
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("GameSetup: " + count + " collectible(s) ready, save the scene");
+    }
+
+    // menu Tools > Game > Add Deposit Zone
+    // makes a trigger box, drag it onto the bed afterward
+    [MenuItem("Tools/Game/Add Deposit Zone")]
+    public static void AddDepositZone()
+    {
+        if (Object.FindAnyObjectByType<DepositZone>() != null)
+        {
+            Debug.Log("GameSetup: a DepositZone already exists");
+            return;
+        }
+
+        GameObject zone = new GameObject("DepositZone");
+        Undo.RegisterCreatedObjectUndo(zone, "Create DepositZone");
+
+        // starts in the bedroom, move it onto the bed
+        zone.transform.position = new Vector3(18f, 0.6f, 3f);
+
+        BoxCollider box = zone.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        box.size = new Vector3(1.5f, 1f, 1.5f);
+
+        zone.AddComponent<DepositZone>();
+
+        Selection.activeGameObject = zone;
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("GameSetup: DepositZone made, move it onto the bed and save the scene");
+    }
 }

@@ -23,6 +23,9 @@ public class GameManager : MonoBehaviour
     // why the player lost, shown on the lose screen
     private string _loseReason = "";
 
+    // toys and time line shown under the win message
+    private string _winDetails = "";
+
     // one shared copy so WinZone can find it
     public static GameManager Instance { get; private set; }
 
@@ -70,6 +73,9 @@ public class GameManager : MonoBehaviour
         }
 
         Current = State.Won;
+
+        // build the extra line before the game freezes
+        _winDetails = BuildWinDetails();
         FreezeGame();
     }
 
@@ -84,6 +90,31 @@ public class GameManager : MonoBehaviour
         _loseReason = reason;
         Current = State.Lost;
         FreezeGame();
+    }
+
+    // toys banked and time left, empty if neither exists
+    private string BuildWinDetails()
+    {
+        string details = "";
+
+        CollectibleManager toys = FindAnyObjectByType<CollectibleManager>();
+        if (toys != null && toys.Total > 0)
+        {
+            details = toys.Summary();
+        }
+
+        CountdownTimer countdown = FindAnyObjectByType<CountdownTimer>();
+        if (countdown != null)
+        {
+            if (details != "")
+            {
+                details = details + "   ";
+            }
+
+            details = details + "Time left: " + Mathf.CeilToInt(countdown.TimeRemaining) + "s";
+        }
+
+        return details;
     }
 
     // reload the scene that is open now
@@ -165,6 +196,11 @@ public class GameManager : MonoBehaviour
         {
             headline = "YOU WIN!";
             message = winMessage;
+            if (_winDetails != "")
+            {
+                message = message + "\n" + _winDetails;
+            }
+
             headlineColor = new Color(0.4f, 1f, 0.5f);
         }
 
@@ -190,7 +226,7 @@ public class GameManager : MonoBehaviour
         // stacked layout, headline then message then buttons
         float pad = unit * 3f;
         GUI.Label(new Rect(panel.x + pad, panel.y + pad, panel.width - pad * 2f, unit * 12f), headline, headlineStyle);
-        GUI.Label(new Rect(panel.x + pad, panel.y + unit * 17f, panel.width - pad * 2f, unit * 14f), message, messageStyle);
+        GUI.Label(new Rect(panel.x + pad, panel.y + unit * 17f, panel.width - pad * 2f, unit * 20f), message, messageStyle);
 
         // two buttons side by side along the bottom
         float buttonWidth = (panel.width - pad * 3f) / 2f;

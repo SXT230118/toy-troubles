@@ -14,6 +14,28 @@ public class CountdownTimer : MonoBehaviour
     private float timeRemaining;
     private bool timerFinished = false;
 
+    // seconds left, read by the end screen
+    public float TimeRemaining
+    {
+        get
+        {
+            return timeRemaining;
+        }
+    }
+
+    // adds bonus seconds, used when toys are banked
+    public void AddTime(float seconds)
+    {
+        // too late once time is up
+        if (timerFinished)
+        {
+            return;
+        }
+
+        timeRemaining += seconds;
+        UpdateTimerDisplay();
+    }
+
     void Start()
     {
         timeRemaining = startingTime;

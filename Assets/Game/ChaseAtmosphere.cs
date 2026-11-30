@@ -26,6 +26,18 @@ public class ChaseAtmosphere : MonoBehaviour
     // pulse speed of the vignette, 0 for steady
     public float pulseSpeed = 4f;
 
+    [Header("Fatigue")]
+
+    // seconds of one chase before the effect starts weakening
+    public float weakenAfterSeconds = 5f;
+
+    // seconds it takes to reach the weakest level
+    public float weakenOverSeconds = 8f;
+
+    // weakest strength during a long chase, 1 means no weakening
+    [Range(0f, 1f)]
+    public float weakestStrength = 0.4f;
+
     [Header("Timing")]
 
     // how fast the look fades in and out
@@ -47,6 +59,9 @@ public class ChaseAtmosphere : MonoBehaviour
 
     // 0 calm, 1 fully chased
     private float _blend;
+
+    // seconds the current chase has lasted
+    private float _chaseSeconds;
 
     void Start()
     {
@@ -103,8 +118,27 @@ public class ChaseAtmosphere : MonoBehaviour
             chased = false;
         }
 
+        // time spent in the current chase
+        if (chased)
+        {
+            _chaseSeconds += Time.unscaledDeltaTime;
+        }
+        else
+        {
+            _chaseSeconds = 0f;
+        }
+
+        // long chases get weaker so the red does not wear on the eyes
+        float fatigue = Mathf.Clamp01((_chaseSeconds - weakenAfterSeconds) / weakenOverSeconds);
+        float strength = Mathf.Lerp(1f, weakestStrength, fatigue);
+
         // fade toward target, unscaled so it works while paused
-        float target = chased ? 1f : 0f;
+        float target = 0f;
+        if (chased)
+        {
+            target = strength;
+        }
+
         _blend = Mathf.MoveTowards(_blend, target, fadeSpeed * Time.unscaledDeltaTime);
 
         // lights shift to red and dim

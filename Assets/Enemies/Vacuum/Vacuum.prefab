@@ -98,17 +98,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VacuumEnemy
   patrolSpeed: 0.45
-  chaseSpeed: 1.1
+  chaseSpeed: 1.6
+  investigateSpeed: 0.5
+  searchSpeed: 1.1
   detectRange: 4.5
   loseRange: 8
   catchDistance: 0.35
   catchHeight: 0.12
-  tetherRange: 12
-  tetherSeconds: 8
+  dashRange: 1.5
+  dashSpeed: 2.4
+  dashSeconds: 0.5
+  dashCooldown: 4
+  requireLineOfSight: 1
+  sightHeight: 0.35
+  tetherRange: 8
+  tetherSeconds: 4
   relocateRadius: 3
-  searchSpeed: 0.8
   repathInterval: 0.2
   lurkSeconds: 6
+  searchSeconds: 1.5
   patrolRadius: 3
   patrolPause: 1
   spinRoot: {fileID: 1281687452526415126}

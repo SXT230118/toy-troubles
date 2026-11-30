@@ -15,24 +15,71 @@ public class Collectible : MonoBehaviour
     // bobs per second
     public float bobSpeed = 2f;
 
+    [Header("Glow")]
+
+    // soft light color so toys stand out
+    public Color glowColor = new Color(1f, 0.85f, 0.4f);
+
+    // how far the light reaches in meters
+    public float glowRange = 0.9f;
+
+    // brightness at the middle of the pulse
+    public float glowIntensity = 1.2f;
+
+    // how much the brightness swings, 0.3 means 30 percent
+    [Range(0f, 1f)]
+    public float glowPulse = 0.3f;
+
+    // glow pulses per second
+    public float glowSpeed = 1.5f;
+
     // start position, bob moves around it
     private Vector3 _startLocalPos;
 
     // true once the toy sits on the bed, stops the spin and bob
     private bool _onBed;
 
+    // the light made at start
+    private Light _glow;
+
     void Start()
     {
         _startLocalPos = transform.localPosition;
+
+        // point light as a child, made here so no scene setup is needed
+        GameObject glowObject = new GameObject("Glow");
+        glowObject.transform.SetParent(transform, false);
+
+        // a little above the toy center
+        glowObject.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+
+        _glow = glowObject.AddComponent<Light>();
+        _glow.type = LightType.Point;
+        _glow.color = glowColor;
+        _glow.range = glowRange;
+        _glow.intensity = glowIntensity;
+        _glow.shadows = LightShadows.None;
     }
 
     // spin and bob so toys catch the eye
     void Update()
     {
-        // toys on the bed stay still
+        // toys on the bed stay still and stop glowing
         if (_onBed)
         {
+            if (_glow != null)
+            {
+                _glow.enabled = false;
+            }
+
             return;
+        }
+
+        // brightness swings up and down with a sine wave
+        if (_glow != null)
+        {
+            float swing = Mathf.Sin(Time.time * glowSpeed * Mathf.PI * 2f);
+            _glow.intensity = glowIntensity * (1f + swing * glowPulse);
         }
 
         transform.Rotate(0f, spinSpeed * Time.deltaTime, 0f, Space.World);
@@ -63,10 +110,11 @@ public class Collectible : MonoBehaviour
         }
     }
 
-    // called when the bear banks this toy, show it resting on the bed
-    public void PlaceOnBed(Vector3 worldPosition)
+    // called when the bear banks this toy, sets it down on the spot
+    public void PlaceOnBed(Vector3 worldPosition, Quaternion worldRotation)
     {
         _onBed = true;
+        transform.rotation = worldRotation;
         transform.position = worldPosition;
 
         // no more pickups
@@ -77,5 +125,22 @@ public class Collectible : MonoBehaviour
         }
 
         gameObject.SetActive(true);
+
+        // models have different pivots, so sit the bottom of the mesh on the spot
+        Renderer[] parts = GetComponentsInChildren<Renderer>();
+        if (parts.Length == 0)
+        {
+            return;
+        }
+
+        Bounds box = parts[0].bounds;
+        for (int i = 1; i < parts.Length; i++)
+        {
+            box.Encapsulate(parts[i].bounds);
+        }
+
+        // center sideways, bottom on the spot height
+        Vector3 shift = new Vector3(worldPosition.x - box.center.x, worldPosition.y - box.min.y, worldPosition.z - box.center.z);
+        transform.position += shift;
     }
 }

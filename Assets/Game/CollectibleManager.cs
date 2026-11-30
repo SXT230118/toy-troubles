@@ -100,7 +100,10 @@ public class CollectibleManager : MonoBehaviour
         // each toy takes the next free spot on the bed
         for (int i = 0; i < _carriedToys.Count; i++)
         {
-            _carriedToys[i].PlaceOnBed(bed.GetSlot(Banked + i));
+            Vector3 spot;
+            Quaternion facing;
+            bed.GetSlot(Banked + i, out spot, out facing);
+            _carriedToys[i].PlaceOnBed(spot, facing);
         }
 
         Banked += Carried;

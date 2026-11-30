@@ -167,21 +167,21 @@ public class FloorTimer : MonoBehaviour
         _fired = false;
     }
 
-    // simple test bar, remove when real UI exists
-    void OnGUI()
-    {
-        // bar outline
-        Rect back = new Rect(20, 20, 220, 22);
-        GUI.Box(back, "");
+    // // simple test bar, remove when real UI exists
+    // void OnGUI()
+    // {
+    //     // bar outline
+    //     Rect back = new Rect(20, 20, 220, 22);
+    //     GUI.Box(back, "");
 
-        // fill amount
-        Rect fill = new Rect(22, 22, 216f * Normalized, 18);
-        GUI.color = Color.Lerp(Color.green, Color.red, Normalized);
-        GUI.DrawTexture(fill, Texture2D.whiteTexture);
+    //     // fill amount
+    //     Rect fill = new Rect(22, 22, 216f * Normalized, 18);
+    //     GUI.color = Color.Lerp(Color.green, Color.red, Normalized);
+    //     GUI.DrawTexture(fill, Texture2D.whiteTexture);
 
-        // label
-        GUI.color = Color.white;
-        string where = BearOnFloor ? "FLOOR" : "SAFE";
-        GUI.Label(new Rect(250, 20, 200, 22), where);
-    }
+    //     // label
+    //     GUI.color = Color.white;
+    //     string where = BearOnFloor ? "FLOOR" : "SAFE";
+    //     GUI.Label(new Rect(250, 20, 200, 22), where);
+    // }
 }

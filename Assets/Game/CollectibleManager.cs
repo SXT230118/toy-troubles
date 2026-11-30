@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 using ToyTroubles.Player;
 
 // keeps count of toys the bear carries and has banked
 // put on GameRules, finds the bear and timer by itself
-// carried toys slow the bear, banked toys at the bed add time
+// carried toys slow the bear, picking one up adds time, banked toys sit on the bed
 public class CollectibleManager : MonoBehaviour
 {
     [Header("Rules")]
@@ -11,8 +12,8 @@ public class CollectibleManager : MonoBehaviour
     // most toys the bear can hold at once
     public int carryLimit = 3;
 
-    // seconds added to the countdown for each toy banked
-    public float secondsPerToy = 15f;
+    // seconds added to the countdown for each toy picked up
+    public float secondsPerToy = 10f;
 
     // speed lost per carried toy, 0.08 means 8 percent
     [Range(0f, 0.3f)]
@@ -26,6 +27,9 @@ public class CollectibleManager : MonoBehaviour
 
     // all toys placed in the scene
     public int Total { get; private set; }
+
+    // toys held right now, kept so the bed can show them
+    private readonly List<Collectible> _carriedToys = new List<Collectible>();
 
     // bear movement script, speeds get scaled while carrying
     private BearController _bear;
@@ -63,7 +67,7 @@ public class CollectibleManager : MonoBehaviour
     }
 
     // called by a toy when the bear touches it, true means picked up
-    public bool TryPickUp()
+    public bool TryPickUp(Collectible toy)
     {
         // hands are full
         if (Carried >= carryLimit)
@@ -72,12 +76,20 @@ public class CollectibleManager : MonoBehaviour
         }
 
         Carried++;
+        _carriedToys.Add(toy);
         ApplyWeight();
+
+        // bonus time as soon as it is picked up
+        if (_countdown != null)
+        {
+            _countdown.AddTime(secondsPerToy);
+        }
+
         return true;
     }
 
-    // called by the bed, banks everything carried
-    public void Deposit()
+    // called by the bed, banks everything carried and sets the toys down on it
+    public void Deposit(DepositZone bed)
     {
         // nothing to drop
         if (Carried <= 0)
@@ -85,14 +97,15 @@ public class CollectibleManager : MonoBehaviour
             return;
         }
 
-        // bonus time for every toy banked
-        if (_countdown != null)
+        // each toy takes the next free spot on the bed
+        for (int i = 0; i < _carriedToys.Count; i++)
         {
-            _countdown.AddTime(Carried * secondsPerToy);
+            _carriedToys[i].PlaceOnBed(bed.GetSlot(Banked + i));
         }
 
         Banked += Carried;
         Carried = 0;
+        _carriedToys.Clear();
         ApplyWeight();
     }
 

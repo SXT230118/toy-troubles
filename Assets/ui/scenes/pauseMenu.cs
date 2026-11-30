@@ -19,6 +19,9 @@ public class PauseMenu : MonoBehaviour
 
     void Start()
     {
+        EnsureEventSystem();
+        SetUpControllerNavigation();
+
         float v = PlayerPrefs.GetFloat("volume", 1f);
         AudioListener.volume = v;
         volumeSlider.SetValueWithoutNotify(v);
@@ -27,6 +30,49 @@ public class PauseMenu : MonoBehaviour
         Time.timeScale = 1f;
         pausePanel.SetActive(false);
         pauseButton.SetActive(true);
+    }
+
+    // the UI only takes controller / keyboard input through an EventSystem; House has none, so add one
+    static void EnsureEventSystem()
+    {
+        if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null) return;
+        var go = new GameObject("EventSystem", typeof(EventSystem));
+        var module = go.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+        module.AssignDefaultActions();
+    }
+
+    // Resume and Quit have very tall hit areas, so Unity's automatic navigation can't find the
+    // volume slider below them. Wire it by hand: Resume <-> Quit, down to the slider, up back.
+    // Left/right on the selected slider changes the volume.
+    void SetUpControllerNavigation()
+    {
+        var resume = resumeButton != null ? resumeButton.GetComponent<Selectable>() : null;
+        Selectable quit = null;
+        foreach (var b in pausePanel.GetComponentsInChildren<Button>(true))
+        {
+            if (resume != null && b.gameObject == resume.gameObject) continue;
+            quit = b;
+            if (b.name == "quit") break;
+        }
+        if (resume == null || quit == null || volumeSlider == null) return;
+
+        SetNav(resume, up: volumeSlider, down: volumeSlider, left: quit, right: quit);
+        SetNav(quit, up: volumeSlider, down: volumeSlider, left: resume, right: resume);
+        // left/right stay empty so the slider uses them to change its value
+        SetNav(volumeSlider, up: resume, down: resume, left: null, right: null);
+    }
+
+    static void SetNav(Selectable s, Selectable up, Selectable down, Selectable left, Selectable right)
+    {
+        var nav = new Navigation
+        {
+            mode = Navigation.Mode.Explicit,
+            selectOnUp = up,
+            selectOnDown = down,
+            selectOnLeft = left,
+            selectOnRight = right
+        };
+        s.navigation = nav;
     }
 
     void Update()

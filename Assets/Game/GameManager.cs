@@ -29,6 +29,13 @@ public class GameManager : MonoBehaviour
     // one shared copy so WinZone can find it
     public static GameManager Instance { get; private set; }
 
+    // end screen button picked with a controller or keys, 0 restart, 1 quit
+    private int _endChoice;
+
+    // real time the end screen opened, so a held jump button can't press Restart straight away
+    private float _endShownAt;
+    private const float EndInputDelay = 0.4f;
+
     void Awake()
     {
         Instance = this;
@@ -140,6 +147,49 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        _endChoice = 0;
+        _endShownAt = Time.unscaledTime;
+    }
+
+    // controller and keyboard for the end screen buttons
+    // left/right (d-pad, stick, arrows, A/D) picks, A / Cross / Enter / Space presses
+    void Update()
+    {
+        if (Current == State.Playing || Time.unscaledTime - _endShownAt < EndInputDelay)
+        {
+            return;
+        }
+
+        var pad = UnityEngine.InputSystem.Gamepad.current;
+        var keys = UnityEngine.InputSystem.Keyboard.current;
+
+        bool left = (pad != null && (pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame))
+                    || (keys != null && (keys.leftArrowKey.wasPressedThisFrame || keys.aKey.wasPressedThisFrame));
+        bool right = (pad != null && (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame))
+                     || (keys != null && (keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame));
+        bool submit = (pad != null && pad.buttonSouth.wasPressedThisFrame)
+                      || (keys != null && (keys.enterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame));
+
+        if (left)
+        {
+            _endChoice = 0;
+        }
+        else if (right)
+        {
+            _endChoice = 1;
+        }
+
+        if (submit)
+        {
+            if (_endChoice == 0)
+            {
+                Restart();
+            }
+            else
+            {
+                Quit();
+            }
+        }
     }
 
     // event handlers pass the reason text
@@ -232,12 +282,34 @@ public class GameManager : MonoBehaviour
         float buttonWidth = (panel.width - pad * 3f) / 2f;
         float buttonHeight = unit * 9f;
         float buttonY = panel.y + panel.height - pad - buttonHeight;
-        if (GUI.Button(new Rect(panel.x + pad, buttonY, buttonWidth, buttonHeight), "Restart", buttonStyle))
+        Rect restartRect = new Rect(panel.x + pad, buttonY, buttonWidth, buttonHeight);
+        Rect quitRect = new Rect(panel.x + pad * 2f + buttonWidth, buttonY, buttonWidth, buttonHeight);
+
+        // the mouse also picks, so the highlight follows whichever button it is over
+        Vector2 mouse = Event.current.mousePosition;
+        if (Event.current.type == EventType.MouseMove || Event.current.type == EventType.MouseDown)
+        {
+            if (restartRect.Contains(mouse))
+            {
+                _endChoice = 0;
+            }
+            else if (quitRect.Contains(mouse))
+            {
+                _endChoice = 1;
+            }
+        }
+
+        // highlight frame behind the picked button, shows where a controller press goes
+        Rect picked = _endChoice == 0 ? restartRect : quitRect;
+        float edge = unit * 0.8f;
+        GUI.DrawTexture(new Rect(picked.x - edge, picked.y - edge, picked.width + edge * 2f, picked.height + edge * 2f), MakeTexture(new Color(1f, 0.85f, 0.3f, 1f)));
+
+        if (GUI.Button(restartRect, "Restart", buttonStyle))
         {
             Restart();
         }
 
-        if (GUI.Button(new Rect(panel.x + pad * 2f + buttonWidth, buttonY, buttonWidth, buttonHeight), "Quit", buttonStyle))
+        if (GUI.Button(quitRect, "Quit", buttonStyle))
         {
             Quit();
         }

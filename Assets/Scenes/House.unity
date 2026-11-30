@@ -1864,6 +1864,7 @@ GameObject:
   - component: {fileID: 869188648}
   - component: {fileID: 869188647}
   - component: {fileID: 869188649}
+  - component: {fileID: 869188650}
   m_Layer: 0
   m_Name: GameRules
   m_TagString: Untagged
@@ -1919,6 +1920,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   winMessage: You made it to the bedroom!
+--- !u!114 &869188650
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 869188646}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9b1debe6f9aa244eabce67251b01c4a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChaseAtmosphere
+  chaseTint: {r: 1, g: 0.25, b: 0.2, a: 1}
+  tintAmount: 0.6
+  dimFactor: 0.75
+  vignetteAmount: 0.45
+  pulseSpeed: 4
+  fadeSpeed: 3
 --- !u!1 &898184666
 GameObject:
   m_ObjectHideFlags: 0
@@ -6880,6 +6899,23 @@ MonoBehaviour:
       BarrelClipping: 0.25
       Anamorphism: 0
   BlendHint: 0
+--- !u!1001 &8400000000000000001
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 695546751110576258, guid: 69703b566d2fc4732a600fc8c7d3f85d, type: 3}
+      propertyPath: 'disableWhilePaused.Array.data[0]'
+      value: 
+      objectReference: {fileID: 8400000000000000002}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 69703b566d2fc4732a600fc8c7d3f85d, type: 3}
 --- !u!114 &8400000000000000002 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 975024180525492122, guid: 0668d0e2cdad74b74aed728c7ffa7892, type: 3}
@@ -6890,24 +6926,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 029454486e3d84fa4bd2dfecc91c97c6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
---- !u!1001 &8400000000000000001
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 695546751110576258, guid: 69703b566d2fc4732a600fc8c7d3f85d, type: 3}
-      propertyPath: disableWhilePaused.Array.data[0]
-      value: 
-      objectReference: {fileID: 8400000000000000002}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 69703b566d2fc4732a600fc8c7d3f85d, type: 3}
+  m_EditorClassIdentifier: Assembly-CSharp::ToyTroubles.Player.BearController
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

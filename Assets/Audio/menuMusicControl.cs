@@ -21,6 +21,11 @@ public class MenuMusicControl : MonoBehaviour
     void OnDestroy()
     {
         // The title scene is unloading, so start the gameplay music.
-        if (bg != null) bg.UnPause();
+        if (bg != null) {
+            // restart the music instead of just unpausing
+            bg.Stop();
+            bg.time = 0f;
+            bg.Play();
+        }
     }
 }

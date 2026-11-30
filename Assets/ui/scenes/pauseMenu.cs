@@ -3,6 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using ToyTroubles.Audio;
 
 public class PauseMenu : MonoBehaviour
 {
@@ -56,6 +57,7 @@ public class PauseMenu : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         foreach (var s in disableWhilePaused) s.enabled = false;
+        BackgroundMusic.SetMuffled(true);
 
         // lets a controller navigate the menu
         if (EventSystem.current != null)
@@ -73,6 +75,7 @@ public class PauseMenu : MonoBehaviour
         Cursor.lockState = prevLock;
         Cursor.visible = prevVisible;
         foreach (var s in disableWhilePaused) s.enabled = true;
+        BackgroundMusic.SetMuffled(false);
 
         if (EventSystem.current != null)
             EventSystem.current.SetSelectedGameObject(null);
@@ -87,6 +90,7 @@ public class PauseMenu : MonoBehaviour
     public void QuitToTitle()
     {
         Time.timeScale = 1f;
+        BackgroundMusic.SetMuffled(false); // the music player lives across scenes
         SceneManager.LoadScene(titleSceneName);
     }
 }

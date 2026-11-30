@@ -71,6 +71,7 @@ public class GameManager : MonoBehaviour
 
         Current = State.Won;
         FreezeGame();
+        ToyTroubles.Audio.BackgroundMusic.PlayVictory();
     }
 
     // called by any lose event

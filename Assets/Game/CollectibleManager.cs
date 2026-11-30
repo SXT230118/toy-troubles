@@ -9,15 +9,22 @@ public class CollectibleManager : MonoBehaviour
 {
     [Header("Rules")]
 
-    // most toys the bear can hold at once
+    // off = the bear can carry any number of toys
+    public bool limitCarrying = false;
+
+    // most toys the bear can hold at once, only used when limitCarrying is on
     public int carryLimit = 3;
+
+    // slowest the bear can get from carrying, 0.75 means 75 percent of normal speed
+    [Range(0.1f, 1f)]
+    public float minSpeedFactor = 0.75f;
 
     // seconds added to the countdown for each toy picked up
     public float secondsPerToy = 10f;
 
-    // speed lost per carried toy, 0.08 means 8 percent
+    // speed lost per carried toy, 0.03 means 3 percent
     [Range(0f, 0.3f)]
-    public float slowPerToy = 0.08f;
+    public float slowPerToy = 0.03f;
 
     // toys held right now
     public int Carried { get; private set; }
@@ -70,7 +77,7 @@ public class CollectibleManager : MonoBehaviour
     public bool TryPickUp(Collectible toy)
     {
         // hands are full
-        if (Carried >= carryLimit)
+        if (limitCarrying && Carried >= carryLimit)
         {
             return false;
         }
@@ -78,6 +85,9 @@ public class CollectibleManager : MonoBehaviour
         Carried++;
         _carriedToys.Add(toy);
         ApplyWeight();
+
+        // chime goes a little higher with each toy in the armful
+        ToyTroubles.Audio.Sfx.Play(ToyTroubles.Audio.Sfx.Pickup, 1f, 1f + 0.06f * Mathf.Min(Carried - 1, 6));
 
         // bonus time as soon as it is picked up
         if (_countdown != null)
@@ -97,6 +107,8 @@ public class CollectibleManager : MonoBehaviour
             return;
         }
 
+        ToyTroubles.Audio.Sfx.Play(ToyTroubles.Audio.Sfx.Bank);
+
         // each toy takes the next free spot on the bed
         for (int i = 0; i < _carriedToys.Count; i++)
         {
@@ -104,6 +116,27 @@ public class CollectibleManager : MonoBehaviour
             Quaternion facing;
             bed.GetSlot(Banked + i, out spot, out facing);
             _carriedToys[i].PlaceOnBed(spot, facing);
+        }
+
+        Banked += Carried;
+        Carried = 0;
+        _carriedToys.Clear();
+        ApplyWeight();
+    }
+
+    // reaching the bed with toys still in hand banks them too, so they count on the win screen
+    public void BankCarried()
+    {
+        if (Carried <= 0)
+        {
+            return;
+        }
+
+        DepositZone shelf = FindAnyObjectByType<DepositZone>();
+        if (shelf != null)
+        {
+            Deposit(shelf);
+            return;
         }
 
         Banked += Carried;
@@ -126,7 +159,8 @@ public class CollectibleManager : MonoBehaviour
             return;
         }
 
-        float factor = 1f - slowPerToy * Carried;
+        // with no carry limit a big armful could stop the bear dead, so it bottoms out
+        float factor = Mathf.Max(minSpeedFactor, 1f - slowPerToy * Carried);
         _bear.MoveSpeed = _baseMoveSpeed * factor;
         _bear.SprintSpeed = _baseSprintSpeed * factor;
     }
@@ -146,10 +180,11 @@ public class CollectibleManager : MonoBehaviour
             return;
         }
 
-        // one small square per carry slot
+        // one small square per carry slot, or per held toy when there's no limit
         float size = 20f;
         float gap = 4f;
-        for (int i = 0; i < carryLimit; i++)
+        int slots = limitCarrying ? carryLimit : Carried;
+        for (int i = 0; i < slots; i++)
         {
             Rect slot = new Rect(20f + i * (size + gap), 52f, size, size);
             GUI.color = new Color(0f, 0f, 0f, 0.6f);
@@ -165,7 +200,8 @@ public class CollectibleManager : MonoBehaviour
 
         // label with carried and banked counts
         GUI.color = Color.white;
-        float labelX = 20f + carryLimit * (size + gap) + 6f;
-        GUI.Label(new Rect(labelX, 52f, 300f, 24f), "Carrying " + Carried + "/" + carryLimit + "   Banked " + Banked + "/" + Total);
+        float labelX = 20f + slots * (size + gap) + 6f;
+        string carrying = limitCarrying ? Carried + "/" + carryLimit : Carried.ToString();
+        GUI.Label(new Rect(labelX, 52f, 300f, 24f), "Carrying " + carrying + "   Banked " + Banked + "/" + Total);
     }
 }

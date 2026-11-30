@@ -172,6 +172,8 @@ namespace ToyTroubles.Player
             if (Animator != null) Animator.applyRootMotion = false;
             if (UseStamina && ShowStaminaBar && GetComponent<StaminaBar>() == null)
                 gameObject.AddComponent<StaminaBar>();
+            if (GetComponent<ToyTroubles.Polish.BearDust>() == null)
+                gameObject.AddComponent<ToyTroubles.Polish.BearDust>();
 
             var cam = GameObject.FindGameObjectWithTag("MainCamera");
             if (cam != null) _camera = cam.transform;
@@ -246,6 +248,7 @@ namespace ToyTroubles.Player
                 _lastJumpTime = Time.time;
                 _lastJumpPressedTime = float.NegativeInfinity;
                 _lastGroundedTime = float.NegativeInfinity;
+                ToyTroubles.Audio.Sfx.Play(ToyTroubles.Audio.Sfx.Jump, 1f, Random.Range(0.95f, 1.08f));
                 if (Animator != null)
                 {
                     Animator.SetFloat(JumpAnimSpeedId, JumpAnimationSpeed());

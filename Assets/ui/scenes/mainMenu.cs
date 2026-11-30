@@ -39,6 +39,6 @@ public class MainMenu : MonoBehaviour
 
     public void PlayGame()
     {
-        SceneManager.LoadScene(gameSceneName);
+        ToyTroubles.Polish.ScreenFader.Load(gameSceneName); // fades to black, then loads
     }
 }

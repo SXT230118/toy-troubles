@@ -36,6 +36,9 @@ public class GameManager : MonoBehaviour
     private float _endShownAt;
     private const float EndInputDelay = 0.4f;
 
+    // styled win / lose screen; null means the plain fallback screen below is used
+    private ToyTroubles.Polish.EndScreen _endScreen;
+
     void Awake()
     {
         Instance = this;
@@ -81,10 +84,17 @@ public class GameManager : MonoBehaviour
 
         Current = State.Won;
 
+        // toys still in the bear's arms count as banked when it makes it to the bed
+        if (CollectibleManager.Instance != null)
+        {
+            CollectibleManager.Instance.BankCarried();
+        }
+
         // build the extra line before the game freezes
         _winDetails = BuildWinDetails();
         FreezeGame();
         ToyTroubles.Audio.BackgroundMusic.PlayVictory();
+        _endScreen = ToyTroubles.Polish.EndScreen.Show(true, "YOU WIN!", winMessage, _winDetails, Restart, GoHome);
     }
 
     // called by any lose event
@@ -98,6 +108,8 @@ public class GameManager : MonoBehaviour
         _loseReason = reason;
         Current = State.Lost;
         FreezeGame();
+        ToyTroubles.Audio.Sfx.Play(reason == CaughtReason ? ToyTroubles.Audio.Sfx.Caught : ToyTroubles.Audio.Sfx.Lose);
+        _endScreen = ToyTroubles.Polish.EndScreen.Show(false, "GAME OVER", reason, "", Restart, GoHome);
     }
 
     // toys banked and time left, empty if neither exists
@@ -128,8 +140,15 @@ public class GameManager : MonoBehaviour
     // reload the scene that is open now
     public void Restart()
     {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        ToyTroubles.Polish.ScreenFader.Load(SceneManager.GetActiveScene().buildIndex); // fades to black, then reloads
+    }
+
+    // back to the title screen, same place the pause menu's home button goes
+    public void GoHome()
+    {
+        PauseMenu pause = FindAnyObjectByType<PauseMenu>(FindObjectsInactive.Include);
+        string title = pause != null ? pause.titleSceneName : "titleScreen";
+        ToyTroubles.Polish.ScreenFader.Load(title);
     }
 
     // close the game, stops play mode in the editor
@@ -156,7 +175,7 @@ public class GameManager : MonoBehaviour
     // left/right (d-pad, stick, arrows, A/D) picks, A / Cross / Enter / Space presses
     void Update()
     {
-        if (Current == State.Playing || Time.unscaledTime - _endShownAt < EndInputDelay)
+        if (Current == State.Playing || _endScreen != null || Time.unscaledTime - _endShownAt < EndInputDelay)
         {
             return;
         }
@@ -193,10 +212,12 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    private const string CaughtReason = "The roomba caught you!";
+
     // event handlers pass the reason text
     private void OnCaught()
     {
-        Lose("The roomba caught you!");
+        Lose(CaughtReason);
     }
 
     private void OnFloorLimit()
@@ -222,7 +243,7 @@ public class GameManager : MonoBehaviour
     // every size scales with screen height so text never overlaps
     void OnGUI()
     {
-        if (Current == State.Playing)
+        if (Current == State.Playing || _endScreen != null)
         {
             return;
         }

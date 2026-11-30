@@ -65,8 +65,12 @@ public class IntroSequence : MonoBehaviour
         introRoutine = StartCoroutine(RunIntro());
     }
 
-    void Update() { 
-        if (Playing && Keyboard.current != null && Keyboard.current[skipKey].wasPressedThisFrame) {
+    void Update() {
+        if (!Playing) return;
+        bool key = Keyboard.current != null && Keyboard.current[skipKey].wasPressedThisFrame;
+        // Triangle on PlayStation, Y on Xbox
+        bool pad = Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame;
+        if (key || pad) {
             SkipIntro();
         }
     }

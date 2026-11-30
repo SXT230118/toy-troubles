@@ -41,6 +41,25 @@ namespace ToyTroubles.Player
         [Range(0f, 1f)]
         public float AirControl = 0.6f;
 
+        [Header("Stamina")]
+        [Tooltip("Sprinting drains stamina. Off = unlimited sprint")]
+        public bool UseStamina = true;
+
+        [Tooltip("Seconds of non-stop sprinting from a full bar to empty")]
+        public float SprintDuration = 3f;
+
+        [Tooltip("Seconds after you stop sprinting before stamina starts coming back")]
+        public float RegenDelay = 0.5f;
+
+        [Tooltip("Seconds to refill from empty to full")]
+        public float RegenDuration = 2.5f;
+
+        [Tooltip("After running out, the bear can't sprint again until stamina is back to this fraction")]
+        [Range(0f, 1f)] public float RecoverThreshold = 0.35f;
+
+        [Tooltip("Show a small stamina bar at the bottom of the screen")]
+        public bool ShowStaminaBar = true;
+
         [Header("Jump")]
         [Tooltip("Jump height in units")]
         public float JumpHeight = 1.2f;
@@ -114,6 +133,14 @@ namespace ToyTroubles.Player
         static readonly int LocomotionAnimSpeedId = Animator.StringToHash("LocomotionAnimSpeed");
         float _jumpClipLength = -1f;
         bool _stickRunToggled;
+        float _stamina = 1f;
+        float _lastSprintTime = float.NegativeInfinity;
+        bool _exhausted;
+
+        // 0..1, for UI
+        public float Stamina01 => _stamina;
+        // true from running out until stamina is back to RecoverThreshold
+        public bool Exhausted => _exhausted;
 
         CharacterController _controller;
         StarterAssetsInputs _input;
@@ -143,6 +170,8 @@ namespace ToyTroubles.Player
 #endif
             if (Animator == null) Animator = GetComponentInChildren<Animator>();
             if (Animator != null) Animator.applyRootMotion = false;
+            if (UseStamina && ShowStaminaBar && GetComponent<StaminaBar>() == null)
+                gameObject.AddComponent<StaminaBar>();
 
             var cam = GameObject.FindGameObjectWithTag("MainCamera");
             if (cam != null) _camera = cam.transform;
@@ -267,7 +296,9 @@ namespace ToyTroubles.Player
             else if (gamepad && Gamepad.current != null && Gamepad.current.leftStickButton.wasPressedThisFrame)
                 _stickRunToggled = !_stickRunToggled;
 #endif
-            bool running = _input.sprint || _stickRunToggled;
+            bool running = (_input.sprint || _stickRunToggled) && hasInput && !(UseStamina && _exhausted);
+            UpdateStamina(running);
+            if (UseStamina && _exhausted) { running = false; _stickRunToggled = false; }
 
             // a stick pushed halfway walks at half speed; keys are always full
             float inputMagnitude = _input.analogMovement || gamepad ? Mathf.Clamp01(move.magnitude) : 1f;
@@ -293,6 +324,26 @@ namespace ToyTroubles.Player
 
             Vector3 velocity = _moveDirection * _speed + Vector3.up * _verticalVelocity;
             _controller.Move(velocity * Time.deltaTime);
+        }
+
+        // Sprinting drains the bar; it refills RegenDelay after letting go. Running it empty locks
+        // sprint until it's back to RecoverThreshold, so tapping Shift can't keep a sprint going.
+        void UpdateStamina(bool sprinting)
+        {
+            if (!UseStamina) { _stamina = 1f; _exhausted = false; return; }
+
+            if (sprinting)
+            {
+                _lastSprintTime = Time.time;
+                _stamina -= Time.deltaTime / Mathf.Max(SprintDuration, 0.01f);
+                if (_stamina <= 0f) { _stamina = 0f; _exhausted = true; }
+            }
+            else if (Time.time - _lastSprintTime >= RegenDelay)
+            {
+                _stamina = Mathf.Min(1f, _stamina + Time.deltaTime / Mathf.Max(RegenDuration, 0.01f));
+            }
+
+            if (_exhausted && _stamina >= RecoverThreshold) _exhausted = false;
         }
 
         void UpdateAnimator()

@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
 using ToyTroubles.Player;
 
 public class IntroSequence : MonoBehaviour
@@ -24,7 +25,13 @@ public class IntroSequence : MonoBehaviour
     public MonoBehaviour[] disableDuringIntro; // BearController (and PlayerInput if present)
     public Renderer[] hideUntilExit;           // the Skinned Mesh Renderer on bear.009
 
+    [Header("Skipping")]
+    // key to skip intro
+    public Key skipKey = Key.Tab;
+
     public UnityEvent onIntroFinished;         // hook the game timer / UI here
+
+    Coroutine introRoutine;
 
     // fills player lists by tag when left empty in inspector
     private void FindPlayerParts()
@@ -52,11 +59,20 @@ public class IntroSequence : MonoBehaviour
         }
     }
 
-    IEnumerator Start()
-    {
+    void Start() {
         Playing = true;
         FindPlayerParts();
+        introRoutine = StartCoroutine(RunIntro());
+    }
 
+    void Update() { 
+        if (Playing && Keyboard.current != null && Keyboard.current[skipKey].wasPressedThisFrame) {
+            SkipIntro();
+        }
+    }
+
+    IEnumerator RunIntro()
+    {
         // Lock the player and hide the bear.
         foreach (var s in disableDuringIntro) s.enabled = false;
         foreach (var r in hideUntilExit) r.enabled = false;
@@ -78,7 +94,30 @@ public class IntroSequence : MonoBehaviour
         yield return new WaitForSeconds(blendTime);
 
         // Give control back and start the game.
+        introRoutine = null;
+        FinishIntro();
+    }
+
+    void SkipIntro() {
+        if (introRoutine != null) {
+            StopCoroutine(introRoutine);
+            introRoutine = null;
+        }
+
+        if (dryerCam != null && endPoint != null) {
+            dryerCam.SetPositionAndRotation(endPoint.position, endPoint.rotation);
+            dryerCam.gameObject.SetActive(false);
+        }
+
+        FinishIntro();  
+    }
+
+    void FinishIntro() {
+        if (!Playing) return;
+
+        foreach (var r in hideUntilExit) r.enabled = true;
         foreach (var s in disableDuringIntro) s.enabled = true;
+
         Playing = false;
         onIntroFinished.Invoke();
     }

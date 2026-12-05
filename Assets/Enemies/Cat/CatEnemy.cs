@@ -1,0 +1,344 @@
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Events;
+
+// cat enemy
+// patrols near its start point, chases the bear while the bear is on the floor
+// speeds up when the bear sprints or jumps
+// needs a baked NavMesh in the scene
+[RequireComponent(typeof(NavMeshAgent))]
+public class CatEnemy : MonoBehaviour
+{
+    [Header("Speeds")]
+    public float patrolSpeed = 1.2f;
+    public float chaseSpeed = 2.2f;
+    public float sprintJumpBoostSpeed = 3.2f;
+
+    [Header("Patrol")]
+    public float patrolRadius = 3.5f;
+    public float repickSeconds = 3f;
+
+    [Header("Chase")]
+    public float detectRange = 6f;
+    public float loseRange = 9f;
+    public float repathInterval = 0.15f;
+    // keeps chasing this long after BearOnFloor turns false, so a hop does not end the chase
+    public float airGraceSeconds = 0.8f;
+    public bool requireLineOfSight = true;
+    public float sightHeight = 0.35f;
+
+    [Header("Sprint / Jump Detection")]
+    // bear walks about 0.55 and sprints about 1.47
+    public float sprintSpeedThreshold = 1.0f;
+    public float jumpSpeedThreshold = 0.35f;
+    public float boostHoldSeconds = 0.6f;
+    // speed is measured over this window, so physics steps do not look like sprinting
+    public float sampleSeconds = 0.15f;
+
+    [Header("Catch")]
+    public float catchDistance = 0.35f;
+    public float catchHeight = 0.3f;
+    // also caught when the bear is this close to the cat model, about the bear's radius
+    public float touchPadding = 0.15f;
+    // no catching this soon after the intro ends
+    public float startGraceSeconds = 1f;
+
+    [Header("Events")]
+    public UnityEvent OnCaughtPlayer = new UnityEvent();
+
+    [Header("Debug, read only while playing")]
+    public string currentState;
+    public string debugTarget;
+    public NavMeshPathStatus debugPath;
+    public float debugDistance;
+    public float debugBearSpeed;
+    public bool debugBoosted;
+
+    private NavMeshAgent _agent;
+    private FloorTimer _floorTimer;
+    private Transform _player;
+    private Renderer[] _renderers;
+    private Vector3 _homePos;
+    private Vector3 _samplePos;
+    private float _sampleTimer;
+    private float _boostTimer;
+    private float _airTimer;
+    private float _repathTimer;
+    private float _patrolTimer;
+    private float _graceTimer;
+    private bool _chasing;
+    private bool _caught;
+
+    public bool IsChasing => _chasing && !_caught;
+
+    void Awake()
+    {
+        _agent = GetComponent<NavMeshAgent>();
+        _renderers = GetComponentsInChildren<SkinnedMeshRenderer>();
+        if (_renderers.Length == 0) _renderers = GetComponentsInChildren<MeshRenderer>();
+        // stay off until placed on the NavMesh
+        _agent.enabled = false;
+
+        // physics and animation must not fight the agent
+        Rigidbody body = GetComponent<Rigidbody>();
+        if (body != null) body.isKinematic = true;
+
+        foreach (Animator animator in GetComponentsInChildren<Animator>())
+        {
+            animator.applyRootMotion = false;
+        }
+    }
+
+    void Start()
+    {
+        _floorTimer = FindAnyObjectByType<FloorTimer>();
+        _graceTimer = startGraceSeconds;
+        _airTimer = airGraceSeconds;
+
+        if (!SnapToNavMesh())
+        {
+            Debug.LogError("CatEnemy: no NavMesh for this agent type within 5 units of " + name, this);
+            enabled = false;
+            return;
+        }
+
+        _homePos = transform.position;
+        _agent.speed = patrolSpeed;
+        _agent.stoppingDistance = 0f;
+        PickPatrolPoint();
+    }
+
+    // try small radii first so it does not jump up onto furniture
+    private bool SnapToNavMesh()
+    {
+        NavMeshQueryFilter filter = new NavMeshQueryFilter
+        {
+            agentTypeID = _agent.agentTypeID,
+            areaMask = _agent.areaMask
+        };
+
+        float[] radii = { 0.25f, 0.75f, 2f, 5f };
+        foreach (float radius in radii)
+        {
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, radius, filter))
+            {
+                transform.position = hit.position;
+                _agent.enabled = true;
+                return _agent.Warp(hit.position);
+            }
+        }
+
+        return false;
+    }
+
+    void Update()
+    {
+        if (_caught || IntroSequence.Playing || Time.deltaTime <= 0f) return;
+
+        if (_player == null)
+        {
+            FindPlayer();
+            return;
+        }
+
+        if (!_agent.isOnNavMesh && !SnapToNavMesh()) return;
+
+        UpdateBoost();
+
+        Vector3 toBear = _player.position - transform.position;
+        float heightGap = Mathf.Abs(toBear.y);
+        toBear.y = 0f;
+        float dist = toBear.magnitude;
+
+        if (_graceTimer > 0f)
+        {
+            _graceTimer -= Time.deltaTime;
+        }
+        else if ((dist <= catchDistance && heightGap <= catchHeight) || BearTouchesCat())
+        {
+            CatchBear();
+            return;
+        }
+
+        // only reads FloorTimer, never changes it
+        bool onFloorNow = _floorTimer == null || _floorTimer.BearOnFloor;
+        _airTimer = onFloorNow ? 0f : _airTimer + Time.deltaTime;
+        bool onFloor = _airTimer < airGraceSeconds;
+
+        if (_chasing)
+        {
+            if (!onFloor || dist > loseRange) StopChase();
+        }
+        else if (onFloorNow && dist <= detectRange && CanSeeBear())
+        {
+            _chasing = true;
+            _repathTimer = repathInterval;
+            _agent.autoBraking = false;
+        }
+
+        bool boosted = _boostTimer > 0f;
+        float normalSpeed = _chasing ? chaseSpeed : patrolSpeed;
+        _agent.speed = boosted ? sprintJumpBoostSpeed : normalSpeed;
+
+        if (_chasing) UpdateChase();
+        else UpdatePatrol();
+
+        currentState = _chasing ? "Chase" : "Patrol";
+        debugDistance = dist;
+        debugPath = _agent.pathStatus;
+        debugBoosted = boosted;
+    }
+
+    // same lookup as VacuumEnemy: the Player tag marks the body that actually moves
+    private void FindPlayer()
+    {
+        GameObject p = GameObject.FindGameObjectWithTag("Player");
+        if (p != null)
+        {
+            _player = p.transform;
+        }
+        else
+        {
+            p = GameObject.Find("BearPlayer");
+            if (p == null) return;
+
+            // BearPlayer may only be a container, so prefer the child that moves
+            CharacterController controller = p.GetComponentInChildren<CharacterController>();
+            Rigidbody body = p.GetComponentInChildren<Rigidbody>();
+            if (controller != null) _player = controller.transform;
+            else if (body != null) _player = body.transform;
+            else _player = p.transform;
+        }
+
+        _samplePos = _player.position;
+        _sampleTimer = 0f;
+        debugTarget = _player.name;
+    }
+
+    // true if the bear is right against the visible cat model
+    private bool BearTouchesCat()
+    {
+        Vector3 bearBody = _player.position + Vector3.up * 0.1f;
+        foreach (Renderer part in _renderers)
+        {
+            if (part.enabled && part.bounds.SqrDistance(bearBody) <= touchPadding * touchPadding)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void UpdateBoost()
+    {
+        if (_boostTimer > 0f) _boostTimer -= Time.deltaTime;
+
+        _sampleTimer += Time.deltaTime;
+        if (_sampleTimer < sampleSeconds) return;
+
+        Vector3 moved = _player.position - _samplePos;
+        float horizontal = new Vector2(moved.x, moved.z).magnitude / _sampleTimer;
+        // only upward movement counts as a jump, so dropping off a ledge does not
+        float upward = moved.y / _sampleTimer;
+
+        _samplePos = _player.position;
+        _sampleTimer = 0f;
+        debugBearSpeed = horizontal;
+
+        if (horizontal >= sprintSpeedThreshold || upward >= jumpSpeedThreshold)
+        {
+            _boostTimer = boostHoldSeconds;
+        }
+    }
+
+    private void UpdateChase()
+    {
+        _repathTimer += Time.deltaTime;
+        if (_repathTimer < repathInterval) return;
+
+        _repathTimer = 0f;
+        _agent.SetDestination(_player.position);
+    }
+
+    // finish walking to the last destination, then patrol
+    private void StopChase()
+    {
+        _chasing = false;
+        _patrolTimer = 0f;
+        _agent.autoBraking = true;
+    }
+
+    private void UpdatePatrol()
+    {
+        _patrolTimer += Time.deltaTime;
+        bool arrived = !_agent.pathPending && (!_agent.hasPath || _agent.remainingDistance <= 0.4f);
+        if (arrived || _patrolTimer >= repickSeconds)
+        {
+            PickPatrolPoint();
+        }
+    }
+
+    private void PickPatrolPoint()
+    {
+        _patrolTimer = 0f;
+        if (!_agent.isOnNavMesh) return;
+
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 r = Random.insideUnitCircle * patrolRadius;
+            Vector3 candidate = _homePos + new Vector3(r.x, 0f, r.y);
+            if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 0.75f, _agent.areaMask))
+            {
+                _agent.SetDestination(hit.position);
+                return;
+            }
+        }
+    }
+
+    private bool CanSeeBear()
+    {
+        if (!requireLineOfSight) return true;
+
+        Vector3 from = transform.position + Vector3.up * sightHeight;
+        Vector3 to = _player.position + Vector3.up * sightHeight;
+
+        if (!Physics.Linecast(from, to, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            return true;
+        }
+
+        return hit.transform.IsChildOf(transform) || hit.transform.IsChildOf(_player);
+    }
+
+    private void CatchBear()
+    {
+        _caught = true;
+        _chasing = false;
+        currentState = "Caught";
+
+        if (_agent.isOnNavMesh)
+        {
+            _agent.isStopped = true;
+            _agent.ResetPath();
+        }
+
+        Debug.Log("CatEnemy: caught the bear");
+        OnCaughtPlayer.Invoke();
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        // line to whatever the cat thinks the bear is
+        if (_player != null)
+        {
+            Gizmos.color = Color.magenta;
+            Gizmos.DrawLine(transform.position, _player.position);
+        }
+
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, detectRange);
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, catchDistance);
+    }
+}

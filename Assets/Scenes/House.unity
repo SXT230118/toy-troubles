@@ -595,6 +595,11 @@ MonoBehaviour:
   spinSpeed: 90
   bobHeight: 0.03
   bobSpeed: 2
+  glowColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  glowRange: 0.9
+  glowIntensity: 1.2
+  glowPulse: 0.3
+  glowSpeed: 1.5
 --- !u!1001 &136679435
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -881,6 +886,168 @@ MonoBehaviour:
   spinSpeed: 90
   bobHeight: 0.03
   bobSpeed: 2
+  glowColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  glowRange: 0.9
+  glowIntensity: 1.2
+  glowPulse: 0.3
+  glowSpeed: 1.5
+--- !u!1001 &298186604
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1916799510495696275, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2777180684130930147, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_Name
+      value: SM_CartoonAnimal_Cat
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 3.3833275
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 2.576
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9091042374412862250, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 2777180684130930147, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 298186607}
+    - targetCorrespondingSourceObject: {fileID: 2777180684130930147, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 298186606}
+    - targetCorrespondingSourceObject: {fileID: 2777180684130930147, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 298186608}
+  m_SourcePrefab: {fileID: 100100000, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+--- !u!1 &298186605 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2777180684130930147, guid: bdbf811528419b540805cf14dec86df5, type: 3}
+  m_PrefabInstance: {fileID: 298186604}
+  m_PrefabAsset: {fileID: 0}
+--- !u!54 &298186606
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 298186605}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!195 &298186607
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 298186605}
+  m_Enabled: 1
+  m_AgentTypeID: -1372625422
+  m_Radius: 0.35
+  m_Speed: 1.2
+  m_Acceleration: 8
+  avoidancePriority: 50
+  m_AngularSpeed: 120
+  m_StoppingDistance: 0
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 0.5
+  m_BaseOffset: 0
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 4
+--- !u!114 &298186608
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 298186605}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb932601026391e44817cbd0c09b5d02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CatEnemy
+  patrolSpeed: 1
+  chaseSpeed: 2
+  patrolRadius: 3.5
+  detectRange: 5.5
+  catchDistance: 0.7
+  onlyChaseElevatedBear: 1
+  OnCaughtPlayer:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 0}
+        m_TargetAssemblyTypeName: 
+        m_MethodName: 
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &332594017
 GameObject:
   m_ObjectHideFlags: 0
@@ -2105,6 +2272,11 @@ MonoBehaviour:
   spinSpeed: 90
   bobHeight: 0.03
   bobSpeed: 2
+  glowColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  glowRange: 0.9
+  glowIntensity: 1.2
+  glowPulse: 0.3
+  glowSpeed: 1.5
 --- !u!1 &622162596
 GameObject:
   m_ObjectHideFlags: 0
@@ -3257,6 +3429,11 @@ MonoBehaviour:
   spinSpeed: 90
   bobHeight: 0.03
   bobSpeed: 2
+  glowColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  glowRange: 0.9
+  glowIntensity: 1.2
+  glowPulse: 0.3
+  glowSpeed: 1.5
 --- !u!1 &898184666
 GameObject:
   m_ObjectHideFlags: 0
@@ -3702,6 +3879,11 @@ MonoBehaviour:
   spinSpeed: 90
   bobHeight: 0.03
   bobSpeed: 2
+  glowColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  glowRange: 0.9
+  glowIntensity: 1.2
+  glowPulse: 0.3
+  glowSpeed: 1.5
 --- !u!1 &987238107
 GameObject:
   m_ObjectHideFlags: 0
@@ -4398,6 +4580,11 @@ MonoBehaviour:
   spinSpeed: 90
   bobHeight: 0.03
   bobSpeed: 2
+  glowColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  glowRange: 0.9
+  glowIntensity: 1.2
+  glowPulse: 0.3
+  glowSpeed: 1.5
 --- !u!1001 &1239097697
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4507,6 +4694,11 @@ MonoBehaviour:
   spinSpeed: 90
   bobHeight: 0.03
   bobSpeed: 2
+  glowColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  glowRange: 0.9
+  glowIntensity: 1.2
+  glowPulse: 0.3
+  glowSpeed: 1.5
 --- !u!1 &1242606053
 GameObject:
   m_ObjectHideFlags: 0
@@ -6603,6 +6795,11 @@ MonoBehaviour:
   spinSpeed: 90
   bobHeight: 0.03
   bobSpeed: 2
+  glowColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  glowRange: 0.9
+  glowIntensity: 1.2
+  glowPulse: 0.3
+  glowSpeed: 1.5
 --- !u!1 &1653913202
 GameObject:
   m_ObjectHideFlags: 0
@@ -9595,3 +9792,4 @@ SceneRoots:
   - {fileID: 51536585}
   - {fileID: 8500000000000000002}
   - {fileID: 7903504407518832520}
+  - {fileID: 298186604}

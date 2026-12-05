@@ -56,6 +56,13 @@ public class GameManager : MonoBehaviour
             vacuum.OnCaughtPlayer.AddListener(OnCaught);
         }
 
+        // cat caught the bear
+        CatEnemy[] cats = FindObjectsByType<CatEnemy>();
+        foreach (CatEnemy cat in cats)
+        {
+            cat.OnCaughtPlayer.AddListener(OnCaughtByCat);
+        }
+
         // bear stood on the floor too long
         FloorTimer floorTimer = FindAnyObjectByType<FloorTimer>();
         if (floorTimer != null)
@@ -197,6 +204,11 @@ public class GameManager : MonoBehaviour
     private void OnCaught()
     {
         Lose("The roomba caught you!");
+    }
+
+    private void OnCaughtByCat()
+    {
+        Lose("The cat caught you!");
     }
 
     private void OnFloorLimit()

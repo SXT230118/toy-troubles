@@ -35,6 +35,18 @@ public class CollectibleManager : MonoBehaviour
     // all toys placed in the scene
     public int Total { get; private set; }
 
+    // toys not yet carried or banked
+    public int Missing
+    {
+        get
+        {
+            return Mathf.Max(0, Total - Carried - Banked);
+        }
+    }
+
+    // time the bear was turned away at the bedroom, makes the hint flash
+    public static float BlockedAt = -10f;
+
     // toys held right now, kept so the bed can show them
     private readonly List<Collectible> _carriedToys = new List<Collectible>();
 
@@ -368,6 +380,40 @@ public class CollectibleManager : MonoBehaviour
         GUI.Label(new Rect(labelRect.x + 1.5f, labelRect.y + 1.5f, labelRect.width, labelRect.height), text, labelStyle);
         labelStyle.normal.textColor = Color.white;
         GUI.Label(labelRect, text, labelStyle);
+
+        // small hint under the counter on how to finish
+        string hint;
+        if (NightmareMode.Enabled && Missing > 0)
+        {
+            hint = "Find " + Missing + " more toy" + (Missing == 1 ? "" : "s") + ", then get to the bedroom";
+        }
+        else if (NightmareMode.Enabled)
+        {
+            hint = "Every toy found, get to the bedroom";
+        }
+        else
+        {
+            hint = "Get to the bedroom to win";
+        }
+
+        // flashes red for a moment after the bear was turned away
+        float sinceBlocked = Time.time - BlockedAt;
+        bool flashing = sinceBlocked < 1.5f;
+        Color hintColor = new Color(1f, 1f, 1f, 0.8f);
+        if (flashing)
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 14f);
+            hintColor = Color.Lerp(new Color(1f, 0.35f, 0.3f), Color.white, pulse * 0.4f);
+        }
+
+        GUIStyle hintStyle = new GUIStyle(labelStyle);
+        hintStyle.fontSize = 18;
+        Rect hintRect = new Rect(startX, startY + size + 4f, 500f, 26f);
+        GUI.color = Color.white;
+        hintStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
+        GUI.Label(new Rect(hintRect.x + 1.5f, hintRect.y + 1.5f, hintRect.width, hintRect.height), hint, hintStyle);
+        hintStyle.normal.textColor = hintColor;
+        GUI.Label(hintRect, hint, hintStyle);
     }
 
     // floor bar rect, found on first use

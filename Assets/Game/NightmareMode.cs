@@ -123,6 +123,12 @@ public static class NightmareMode
             RenderSettings.sun.intensity = RenderSettings.sun.intensity * 0.5f;
         }
 
+        // seed number in the corner
+        if (Object.FindAnyObjectByType<SeedLabel>() == null)
+        {
+            new GameObject("SeedLabel").AddComponent<SeedLabel>();
+        }
+
         // dark fog closing in
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;

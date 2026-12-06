@@ -18,6 +18,43 @@ public static class FurnitureRandomizer
     // piece that found no place in the last try
     private static Item _failedItem;
 
+    // seed of the last run, shown on screen in nightmare mode
+    public static int LastSeed;
+
+    // floor route check, see PrepareRoute
+    private const float RouteCell = 0.15f;
+    private static bool[] _staticGrid;
+    private static int _gridWidth;
+    private static int _gridDepth;
+    private static float _gridX0;
+    private static float _gridZ0;
+    private static List<Collider> _itemColliders = new List<Collider>();
+
+    // roombas drive under tables, only the legs block
+    // turn off to carve and block the whole table footprint again
+    private static bool RoombaUnderTables = true;
+
+    // probe cell size and height above the floor for finding legs
+    private const float UnderCell = 0.1f;
+    private const float UnderHeight = 0.2f;
+
+    // colliders of pieces that roombas can drive under, marked by their legs only
+    private static HashSet<Collider> _underColliders = new HashSet<Collider>();
+    private static Collider[] _probeBuffer = new Collider[32];
+    private static Vector2 _routeStart;
+    private static Vector2 _routeGoal;
+
+    // roombas and cats, where they start, and whether each was joined to the route in the original layout
+    private static List<Vector2> _enemyPoints = new List<Vector2>();
+    private static List<bool> _enemyTracked = new List<bool>();
+
+    // true when the original layout has an open route, so layouts are held to it
+    private static bool _routeBaseline;
+
+    // true while Layout rejects layouts without a route, turned off after too many rejections
+    private static bool _routeEnforced;
+    private static int _routeFails;
+
     // scene already done, stops a double run
     private static ulong _doneScene = ulong.MaxValue;
 
@@ -95,6 +132,9 @@ public static class FurnitureRandomizer
 
         ClearCache(items);
 
+        LastSeed = seed;
+        PrepareRoute(items);
+
         System.Random rng = new System.Random(seed ^ 0x5bd1e995);
         Dictionary<string, int> reasons = new Dictionary<string, int>();
         int tries;
@@ -136,6 +176,10 @@ public static class FurnitureRandomizer
 
         // baked NavMesh has no holes for these pieces, so every piece gets a carving obstacle
         AddObstacles(items);
+
+        // route check is only for this run
+        _routeEnforced = false;
+        _staticGrid = null;
     }
 
     // editor test, makes many layouts and puts everything back after each
@@ -535,7 +579,15 @@ public static class FurnitureRandomizer
             Item bad;
             if (PhysicsClear(items, out why, out bad))
             {
-                return true;
+                // floors must still join the dryer and the bedroom
+                if (RouteAccepts(items))
+                {
+                    return true;
+                }
+
+                Count(reasons, "no open floor route from the dryer to the bedroom");
+                Restore(items);
+                continue;
             }
 
             Count(reasons, why);
@@ -952,6 +1004,9 @@ public static class FurnitureRandomizer
     // one carving obstacle per piece, at the place it ended up
     private static void AddObstacles(List<Item> items)
     {
+        // leg probes read the colliders where the pieces are now
+        Physics.SyncTransforms();
+
         for (int i = 0; i < items.Count; i++)
         {
             Vector2 center;
@@ -970,6 +1025,15 @@ public static class FurnitureRandomizer
                 bottom = items[i].bounds.min.y;
             }
 
+            // tables get small obstacles under their legs, roombas drive between them
+            if (IsUnderPass(items[i]))
+            {
+                if (AddLegObstacles(items[i]))
+                {
+                    continue;
+                }
+            }
+
             GameObject holder = new GameObject("FurnitureObstacle_" + items[i].data.label);
             holder.transform.position = new Vector3(center.x, bottom, center.y);
 
@@ -980,6 +1044,550 @@ public static class FurnitureRandomizer
             obstacle.carving = true;
             obstacle.carveOnlyStationary = true;
         }
+    }
+
+    // marks every grid cell touched by a box as blocked
+    private static void MarkBounds(bool[] blocked, Bounds b)
+    {
+        int x0 = Mathf.Max(0, Mathf.FloorToInt((b.min.x - _gridX0) / RouteCell));
+        int x1 = Mathf.Min(_gridWidth - 1, Mathf.FloorToInt((b.max.x - _gridX0) / RouteCell));
+        int z0 = Mathf.Max(0, Mathf.FloorToInt((b.min.z - _gridZ0) / RouteCell));
+        int z1 = Mathf.Min(_gridDepth - 1, Mathf.FloorToInt((b.max.z - _gridZ0) / RouteCell));
+        for (int z = z0; z <= z1; z++)
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                blocked[z * _gridWidth + x] = true;
+            }
+        }
+    }
+
+    // true for tables, a roomba can fit under these
+    private static bool IsUnderPass(Item item)
+    {
+        if (!RoombaUnderTables)
+        {
+            return false;
+        }
+
+        string name = item.data.label.ToLowerInvariant();
+        return name.Contains("table") || name.Contains("dining");
+    }
+
+    // every collider of a piece and its riders
+    private static HashSet<Collider> OwnColliders(Item item)
+    {
+        HashSet<Collider> own = new HashSet<Collider>();
+        Collider[] rootCols = item.root.GetComponentsInChildren<Collider>();
+        for (int c = 0; c < rootCols.Length; c++)
+        {
+            own.Add(rootCols[c]);
+        }
+
+        for (int f = 0; f < item.followers.Count; f++)
+        {
+            Collider[] riderCols = item.followers[f].GetComponentsInChildren<Collider>();
+            for (int c = 0; c < riderCols.Length; c++)
+            {
+                own.Add(riderCols[c]);
+            }
+        }
+
+        return own;
+    }
+
+    // finds the solid parts of a piece low to the floor, where a roomba would bump them
+    // probes small cells over the footprint, a cell is solid when a collider of the piece is in it
+    // joins neighbours in a row into one box
+    // returns one box per run, empty when nothing low is solid
+    // returns a single full box when the piece is solid nearly everywhere, so it acts like before
+    private static List<Bounds> LegBoxes(Item item)
+    {
+        List<Bounds> result = new List<Bounds>();
+
+        // footprint box where the piece is now
+        Vector2 center;
+        Vector2 half;
+        float floorY;
+        if (item.hasBounds)
+        {
+            center = new Vector2(item.bounds.center.x, item.bounds.center.z);
+            half = new Vector2(item.bounds.extents.x, item.bounds.extents.z);
+            floorY = item.bounds.min.y;
+        }
+        else
+        {
+            CurrentRect(item, out center, out half);
+            floorY = item.bottomY;
+        }
+
+        HashSet<Collider> own = OwnColliders(item);
+        int cellsX = Mathf.Max(1, Mathf.CeilToInt(half.x * 2f / UnderCell));
+        int cellsZ = Mathf.Max(1, Mathf.CeilToInt(half.y * 2f / UnderCell));
+        float cellX = half.x * 2f / cellsX;
+        float cellZ = half.y * 2f / cellsZ;
+
+        // probe box sits just above the floor up to roomba height
+        float low = floorY + 0.04f;
+        float high = floorY + UnderHeight;
+        Vector3 probeHalf = new Vector3(cellX * 0.5f, (high - low) * 0.5f, cellZ * 0.5f);
+
+        bool[] solid = new bool[cellsX * cellsZ];
+        int solidCount = 0;
+        for (int z = 0; z < cellsZ; z++)
+        {
+            for (int x = 0; x < cellsX; x++)
+            {
+                Vector3 probeCenter = new Vector3(center.x - half.x + (x + 0.5f) * cellX, (low + high) * 0.5f, center.y - half.y + (z + 0.5f) * cellZ);
+                int count = Physics.OverlapBoxNonAlloc(probeCenter, probeHalf, _probeBuffer, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < count; h++)
+                {
+                    if (own.Contains(_probeBuffer[h]))
+                    {
+                        solid[z * cellsX + x] = true;
+                        solidCount++;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // nearly solid all over, treat as one block like any other furniture
+        if (solidCount > solid.Length * 0.85f)
+        {
+            result.Add(new Bounds(new Vector3(center.x, (floorY + floorY + UnderHeight) * 0.5f, center.y), new Vector3(half.x * 2f, UnderHeight, half.y * 2f)));
+            return result;
+        }
+
+        // join solid cells in a row
+        for (int z = 0; z < cellsZ; z++)
+        {
+            int x = 0;
+            while (x < cellsX)
+            {
+                if (!solid[z * cellsX + x])
+                {
+                    x++;
+                    continue;
+                }
+
+                int start = x;
+                while (x < cellsX && solid[z * cellsX + x])
+                {
+                    x++;
+                }
+
+                float minX = center.x - half.x + start * cellX;
+                float maxX = center.x - half.x + x * cellX;
+                float minZ = center.y - half.y + z * cellZ;
+                float maxZ = minZ + cellZ;
+                Vector3 boxCenter = new Vector3((minX + maxX) * 0.5f, (floorY + floorY + UnderHeight) * 0.5f, (minZ + maxZ) * 0.5f);
+                result.Add(new Bounds(boxCenter, new Vector3(maxX - minX, UnderHeight, maxZ - minZ)));
+            }
+        }
+
+        return result;
+    }
+
+    // carving obstacles under the legs of a table, false when it should get one big box instead
+    private static bool AddLegObstacles(Item item)
+    {
+        List<Bounds> legs = LegBoxes(item);
+
+        // one box for the whole footprint means solid all over, use the normal obstacle
+        if (legs.Count == 1)
+        {
+            Bounds only = legs[0];
+            Vector2 center;
+            Vector2 half;
+            CurrentRect(item, out center, out half);
+            if (only.size.x >= half.x * 2f - 0.01f && only.size.z >= half.y * 2f - 0.01f)
+            {
+                return false;
+            }
+        }
+
+        for (int l = 0; l < legs.Count; l++)
+        {
+            GameObject holder = new GameObject("FurnitureObstacle_" + item.data.label + "_leg" + l);
+            holder.transform.position = new Vector3(legs[l].center.x, legs[l].min.y, legs[l].center.z);
+
+            NavMeshObstacle obstacle = holder.AddComponent<NavMeshObstacle>();
+            obstacle.shape = NavMeshObstacleShape.Box;
+            obstacle.center = new Vector3(0f, 0.15f, 0f);
+            obstacle.size = new Vector3(legs[l].size.x, 0.3f, legs[l].size.z);
+            obstacle.carving = true;
+            obstacle.carveOnlyStationary = true;
+        }
+
+        return true;
+    }
+
+    // true when a collider counts as something solid on the floor, characters and toys do not
+    private static bool CountsAsSolid(Collider hit, HashSet<Collider> own)
+    {
+        if (own.Contains(hit))
+        {
+            return false;
+        }
+
+        if (hit.GetComponentInParent<Collectible>() != null)
+        {
+            return false;
+        }
+
+        if (hit.GetComponentInParent<NavMeshAgent>() != null || hit.GetComponentInParent<CharacterController>() != null)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    // builds a flat map of the house floor with everything fixed marked as blocked
+    // used to check that the dryer and the bedroom stay joined by floor a roomba or cat can cross
+    // the map has 15 cm cells, a cell is blocked by anything solid between 12 and 50 cm above the floor
+    private static void PrepareRoute(List<Item> items)
+    {
+        _routeEnforced = false;
+        _routeBaseline = false;
+        _routeFails = 0;
+        _staticGrid = null;
+
+        GameObject floors = GameObject.Find("House/Floors");
+        ToyTroubles.Player.BearController bear = UnityEngine.Object.FindAnyObjectByType<ToyTroubles.Player.BearController>();
+        WinZone win = UnityEngine.Object.FindAnyObjectByType<WinZone>();
+        if (floors == null || bear == null || win == null)
+        {
+            Debug.Log("FurnitureRandomizer: route check skipped, floors, bear or win zone not found");
+            return;
+        }
+
+        Collider[] floorCols = floors.GetComponentsInChildren<Collider>();
+        if (floorCols.Length == 0)
+        {
+            return;
+        }
+
+        Bounds all = floorCols[0].bounds;
+        for (int i = 1; i < floorCols.Length; i++)
+        {
+            all.Encapsulate(floorCols[i].bounds);
+        }
+
+        _gridX0 = all.min.x;
+        _gridZ0 = all.min.z;
+        _gridWidth = Mathf.CeilToInt(all.size.x / RouteCell);
+        _gridDepth = Mathf.CeilToInt(all.size.z / RouteCell);
+
+        // colliders of the movable pieces and their riders, they are marked fresh for every layout
+        _itemColliders.Clear();
+        HashSet<Collider> own = new HashSet<Collider>();
+        for (int i = 0; i < items.Count; i++)
+        {
+            Collider[] rootCols = items[i].root.GetComponentsInChildren<Collider>();
+            for (int c = 0; c < rootCols.Length; c++)
+            {
+                own.Add(rootCols[c]);
+                _itemColliders.Add(rootCols[c]);
+            }
+
+            for (int f = 0; f < items[i].followers.Count; f++)
+            {
+                Collider[] riderCols = items[i].followers[f].GetComponentsInChildren<Collider>();
+                for (int c = 0; c < riderCols.Length; c++)
+                {
+                    own.Add(riderCols[c]);
+                    _itemColliders.Add(riderCols[c]);
+                }
+            }
+        }
+
+        // colliders of the pieces roombas can drive under
+        _underColliders.Clear();
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (IsUnderPass(items[i]))
+            {
+                _underColliders.UnionWith(OwnColliders(items[i]));
+            }
+        }
+
+        Physics.SyncTransforms();
+
+        bool[] blocked = new bool[_gridWidth * _gridDepth];
+        Collider[] buffer = new Collider[32];
+        Vector3 half = new Vector3(RouteCell * 0.5f, 0.19f, RouteCell * 0.5f);
+
+        for (int z = 0; z < _gridDepth; z++)
+        {
+            for (int x = 0; x < _gridWidth; x++)
+            {
+                float wx = _gridX0 + (x + 0.5f) * RouteCell;
+                float wz = _gridZ0 + (z + 0.5f) * RouteCell;
+                int index = z * _gridWidth + x;
+
+                // cells with no floor under them are blocked
+                bool onFloor = false;
+                for (int f = 0; f < floorCols.Length; f++)
+                {
+                    Bounds fb = floorCols[f].bounds;
+                    if (wx >= fb.min.x && wx <= fb.max.x && wz >= fb.min.z && wz <= fb.max.z)
+                    {
+                        onFloor = true;
+                        break;
+                    }
+                }
+
+                if (!onFloor)
+                {
+                    blocked[index] = true;
+                    continue;
+                }
+
+                int count = Physics.OverlapBoxNonAlloc(new Vector3(wx, 0.31f, wz), half, buffer, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < count; h++)
+                {
+                    if (CountsAsSolid(buffer[h], own))
+                    {
+                        blocked[index] = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        _staticGrid = blocked;
+        _routeStart = new Vector2(bear.transform.position.x, bear.transform.position.z);
+
+        // win zone middle, from its collider when it has one
+        Collider winCol = win.GetComponent<Collider>();
+        Vector3 goal = winCol != null ? winCol.bounds.center : win.transform.position;
+        _routeGoal = new Vector2(goal.x, goal.z);
+
+        // enemy start points, each must stay joined to the open floor like the bear route
+        _enemyPoints.Clear();
+        _enemyTracked.Clear();
+        VacuumEnemy[] roombas = UnityEngine.Object.FindObjectsByType<VacuumEnemy>();
+        for (int i = 0; i < roombas.Length; i++)
+        {
+            _enemyPoints.Add(new Vector2(roombas[i].transform.position.x, roombas[i].transform.position.z));
+            _enemyTracked.Add(false);
+        }
+
+        CatEnemy[] cats = UnityEngine.Object.FindObjectsByType<CatEnemy>();
+        for (int i = 0; i < cats.Length; i++)
+        {
+            _enemyPoints.Add(new Vector2(cats[i].transform.position.x, cats[i].transform.position.z));
+            _enemyTracked.Add(false);
+        }
+
+        // the original layout must pass, if it does not the check is not trusted and stays off
+        // the same call notes which enemies are joined in the original, only those are held to it later
+        _routeBaseline = RouteOpen(items, true);
+        _routeEnforced = _routeBaseline;
+        Debug.Log("FurnitureRandomizer: floor route from the dryer to the bedroom is " + (_routeBaseline ? "open" : "closed") + " in the original layout, " + (_routeBaseline ? "new layouts must keep it open" : "route check off"));
+    }
+
+    // asked by Layout, true when the layout may be used
+    private static bool RouteAccepts(List<Item> items)
+    {
+        if (!_routeEnforced)
+        {
+            return true;
+        }
+
+        if (RouteOpen(items))
+        {
+            return true;
+        }
+
+        // too many rejections means this check is too strict here, stop using it
+        _routeFails++;
+        if (_routeFails > 15)
+        {
+            _routeEnforced = false;
+            Debug.LogWarning("FurnitureRandomizer: floor route check rejected 15 layouts, switched off for this run");
+            return true;
+        }
+
+        return false;
+    }
+
+    // true when floor joins the bear start and the win zone, with room for a roomba
+    private static bool RouteOpen(List<Item> items, bool recordBaseline = false)
+    {
+        if (_staticGrid == null)
+        {
+            return true;
+        }
+
+        // fixed things plus the pieces where they are now
+        bool[] blocked = (bool[])_staticGrid.Clone();
+        for (int c = 0; c < _itemColliders.Count; c++)
+        {
+            Collider col = _itemColliders[c];
+            if (col == null || !col.enabled || col.isTrigger)
+            {
+                continue;
+            }
+
+            // tables are marked by their legs below
+            if (_underColliders.Contains(col))
+            {
+                continue;
+            }
+
+            Bounds b = col.bounds;
+
+            // hanging above a roomba or flat on the floor, no block
+            if (b.min.y > 0.5f || b.max.y < 0.12f)
+            {
+                continue;
+            }
+
+            MarkBounds(blocked, b);
+        }
+
+        // tables block only where their legs are
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (!IsUnderPass(items[i]))
+            {
+                continue;
+            }
+
+            List<Bounds> legs = LegBoxes(items[i]);
+            for (int l = 0; l < legs.Count; l++)
+            {
+                MarkBounds(blocked, legs[l]);
+            }
+        }
+
+        // a cell is passable when it and all eight neighbours are free, so a roomba fits through
+        bool[] passable = new bool[blocked.Length];
+        for (int z = 0; z < _gridDepth; z++)
+        {
+            for (int x = 0; x < _gridWidth; x++)
+            {
+                bool free = true;
+                for (int dz = -1; dz <= 1 && free; dz++)
+                {
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx;
+                        int nz = z + dz;
+                        if (nx < 0 || nz < 0 || nx >= _gridWidth || nz >= _gridDepth || blocked[nz * _gridWidth + nx])
+                        {
+                            free = false;
+                            break;
+                        }
+                    }
+                }
+
+                passable[z * _gridWidth + x] = free;
+            }
+        }
+
+        int start = NearestPassable(passable, _routeStart);
+        int goal = NearestPassable(passable, _routeGoal);
+
+        // nothing to judge with, so do not block the layout
+        if (start < 0 || goal < 0)
+        {
+            return true;
+        }
+
+        // flood fill from the start over four neighbours, the whole open floor
+        bool[] seen = new bool[passable.Length];
+        int[] queue = new int[passable.Length];
+        int head = 0;
+        int tail = 0;
+        queue[tail++] = start;
+        seen[start] = true;
+        while (head < tail)
+        {
+            int cell = queue[head++];
+            int cx = cell % _gridWidth;
+            int cz = cell / _gridWidth;
+            int[] nextX = { cx + 1, cx - 1, cx, cx };
+            int[] nextZ = { cz, cz, cz + 1, cz - 1 };
+            for (int n = 0; n < 4; n++)
+            {
+                if (nextX[n] < 0 || nextZ[n] < 0 || nextX[n] >= _gridWidth || nextZ[n] >= _gridDepth)
+                {
+                    continue;
+                }
+
+                int next = nextZ[n] * _gridWidth + nextX[n];
+                if (passable[next] && !seen[next])
+                {
+                    seen[next] = true;
+                    queue[tail++] = next;
+                }
+            }
+        }
+
+        // the win zone must be on the open floor
+        if (!seen[goal])
+        {
+            return false;
+        }
+
+        // every enemy that was joined in the original layout must still be joined
+        bool allJoined = true;
+        for (int e = 0; e < _enemyPoints.Count; e++)
+        {
+            int enemyCell = NearestPassable(passable, _enemyPoints[e]);
+            bool joined = enemyCell < 0 || seen[enemyCell];
+
+            if (recordBaseline)
+            {
+                _enemyTracked[e] = joined;
+            }
+            else if (_enemyTracked[e] && !joined)
+            {
+                allJoined = false;
+            }
+        }
+
+        return allJoined;
+    }
+
+    // index of the passable cell closest to a world point, looking up to 14 cells out, -1 when none
+    private static int NearestPassable(bool[] passable, Vector2 point)
+    {
+        int cx = Mathf.FloorToInt((point.x - _gridX0) / RouteCell);
+        int cz = Mathf.FloorToInt((point.y - _gridZ0) / RouteCell);
+
+        for (int ring = 0; ring <= 14; ring++)
+        {
+            for (int dz = -ring; dz <= ring; dz++)
+            {
+                for (int dx = -ring; dx <= ring; dx++)
+                {
+                    // only the outer edge of this ring
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != ring)
+                    {
+                        continue;
+                    }
+
+                    int x = cx + dx;
+                    int z = cz + dz;
+                    if (x < 0 || z < 0 || x >= _gridWidth || z >= _gridDepth)
+                    {
+                        continue;
+                    }
+
+                    if (passable[z * _gridWidth + x])
+                    {
+                        return z * _gridWidth + x;
+                    }
+                }
+            }
+        }
+
+        return -1;
     }
 
     // saved transform of a piece and its riders, so a try can be undone
@@ -996,6 +1604,14 @@ public static class FurnitureRandomizer
         int tipped = 0;
         int turned = 0;
         string fell = "";
+
+        // transforms before the extras and the pieces the extras touched, so they can be undone one by one
+        Dictionary<Item, Saved[]> before = new Dictionary<Item, Saved[]>();
+        List<Item> changedItems = new List<Item>();
+        for (int i = 0; i < items.Count; i++)
+        {
+            before[items[i]] = Save(items[i]);
+        }
 
         // 3 or 4 pieces may fall over
         int maxTipped = 3 + rng.Next(2);
@@ -1032,6 +1648,7 @@ public static class FurnitureRandomizer
                 if (TryTip(layout, item, rng))
                 {
                     tipped++;
+                    changedItems.Add(item);
                     fell += item.data.label + " ";
                     continue;
                 }
@@ -1043,12 +1660,30 @@ public static class FurnitureRandomizer
                 if (TryTurn(layout, item, rng))
                 {
                     turned++;
+                    changedItems.Add(item);
                 }
             }
         }
 
         Physics.SyncTransforms();
-        Debug.Log("FurnitureRandomizer nightmare: turned " + turned + ", fell over " + tipped + ": " + fell);
+
+        // extras must not close the route, undo the latest ones first until it is open again
+        int undone = 0;
+        if (_routeBaseline && !RouteOpen(items))
+        {
+            for (int c = changedItems.Count - 1; c >= 0; c--)
+            {
+                Load(changedItems[c], before[changedItems[c]]);
+                undone++;
+                Physics.SyncTransforms();
+                if (RouteOpen(items))
+                {
+                    break;
+                }
+            }
+        }
+
+        Debug.Log("FurnitureRandomizer nightmare: " + (undone > 0 ? undone + " undone to keep the route open, " : "") + "turned " + turned + ", fell over " + tipped + ": " + fell);
     }
 
     // turns a piece and its riders around a point

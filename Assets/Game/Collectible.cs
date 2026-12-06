@@ -49,6 +49,18 @@ public class Collectible : MonoBehaviour
     {
         _startLocalPos = transform.localPosition;
 
+        // nightmare toys sit still, barely spin and glow weakly with a flicker
+        if (NightmareMode.Enabled)
+        {
+            bobHeight = 0f;
+            spinSpeed = spinSpeed * NightmareMode.ToySpinFactor;
+            glowIntensity = glowIntensity * NightmareMode.ToyGlowFactor;
+            glowRange = glowRange * 0.6f;
+            glowColor = Color.Lerp(glowColor, new Color(0.7f, 0.6f, 1f), 0.5f);
+            glowPulse = 0.5f;
+            glowSpeed = 3f;
+        }
+
         // point light as a child, made here so no scene setup is needed
         GameObject glowObject = new GameObject("Glow");
         glowObject.transform.SetParent(transform, false);

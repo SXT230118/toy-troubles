@@ -84,6 +84,12 @@ public static class ToyRandomizer
 
         _doneScene = scene.handle.GetRawData();
 
+        // nightmare look goes on before any Start so later scripts take it as their base
+        if (NightmareMode.Enabled)
+        {
+            NightmareMode.ApplyLook();
+        }
+
         // hand placed toys, their places are spots too
         List<Collectible> originals = new List<Collectible>(UnityEngine.Object.FindObjectsByType<Collectible>());
         originals.Sort((a, b) => string.CompareOrdinal(a.name, b.name));

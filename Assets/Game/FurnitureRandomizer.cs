@@ -42,6 +42,11 @@ public static class FurnitureRandomizer
         // chosen pose number
         public int pose;
 
+        // nightmare mode turned or tipped the piece, so the footprint math no longer fits
+        // the box below is where it really is
+        public bool hasBounds;
+        public Bounds bounds;
+
         // stays at its original place, set when it cannot be moved without trouble
         public bool locked;
 
@@ -80,6 +85,14 @@ public static class FurnitureRandomizer
         }
 
         _doneScene = handle;
+
+        // normal mode keeps the original house, the pieces still carve the NavMesh where they stand
+        if (!NightmareMode.Enabled)
+        {
+            AddObstacles(items);
+            return;
+        }
+
         ClearCache(items);
 
         System.Random rng = new System.Random(seed ^ 0x5bd1e995);
@@ -117,6 +130,9 @@ public static class FurnitureRandomizer
 
             Debug.Log("FurnitureRandomizer: moved " + moved + " of " + items.Count + " pieces, seed " + seed + ", layout try " + tries + ", kept in place: " + pinned + Describe(reasons) + log);
         }
+
+        // nightmare extras on top of the layout
+        Nightmare(layout, items, rng);
 
         // baked NavMesh has no holes for these pieces, so every piece gets a carving obstacle
         AddObstacles(items);
@@ -943,9 +959,19 @@ public static class FurnitureRandomizer
             CurrentRect(items[i], out center, out half);
 
             float height = Mathf.Max(0.3f, items[i].topY - items[i].bottomY);
+            float bottom = items[i].bottomY;
+
+            // turned or tipped pieces use the box they really fill
+            if (items[i].hasBounds)
+            {
+                center = new Vector2(items[i].bounds.center.x, items[i].bounds.center.z);
+                half = new Vector2(items[i].bounds.extents.x, items[i].bounds.extents.z);
+                height = Mathf.Max(0.3f, items[i].bounds.size.y);
+                bottom = items[i].bounds.min.y;
+            }
 
             GameObject holder = new GameObject("FurnitureObstacle_" + items[i].data.label);
-            holder.transform.position = new Vector3(center.x, items[i].bottomY, center.y);
+            holder.transform.position = new Vector3(center.x, bottom, center.y);
 
             NavMeshObstacle obstacle = holder.AddComponent<NavMeshObstacle>();
             obstacle.shape = NavMeshObstacleShape.Box;
@@ -954,6 +980,291 @@ public static class FurnitureRandomizer
             obstacle.carving = true;
             obstacle.carveOnlyStationary = true;
         }
+    }
+
+    // saved transform of a piece and its riders, so a try can be undone
+    private struct Saved
+    {
+        public Vector3 position;
+        public Quaternion rotation;
+    }
+
+    // nightmare mode, some pieces turn a little and a few small ones fall over
+    // checks are loose on purpose, a piece only goes back when it would sit inside something solid or in a keep clear zone
+    private static void Nightmare(FurnitureLayout layout, List<Item> items, System.Random rng)
+    {
+        int tipped = 0;
+        int turned = 0;
+        string fell = "";
+
+        // 3 or 4 pieces may fall over
+        int maxTipped = 3 + rng.Next(2);
+
+        List<Item> order = new List<Item>(items);
+        Shuffle(order, rng);
+
+        for (int i = 0; i < order.Count; i++)
+        {
+            Item item = order[i];
+
+            // pieces kept at their place stay
+            if (item.locked)
+            {
+                continue;
+            }
+
+            Bounds box;
+            if (!GetBox(item, out box))
+            {
+                continue;
+            }
+
+            // flat pieces such as rugs stay
+            if (box.size.y < 0.2f)
+            {
+                continue;
+            }
+
+            // small piece standing on the floor, no riders, can fall over
+            bool small = box.size.y < 1.1f && Mathf.Max(box.size.x, box.size.z) < 0.9f && item.followers.Count == 0 && box.min.y < item.bottomY + 0.1f;
+            if (small && tipped < maxTipped && rng.NextDouble() < 0.6)
+            {
+                if (TryTip(layout, item, rng))
+                {
+                    tipped++;
+                    fell += item.data.label + " ";
+                    continue;
+                }
+            }
+
+            // most others turn a bit
+            if (rng.NextDouble() < 0.7)
+            {
+                if (TryTurn(layout, item, rng))
+                {
+                    turned++;
+                }
+            }
+        }
+
+        Physics.SyncTransforms();
+        Debug.Log("FurnitureRandomizer nightmare: turned " + turned + ", fell over " + tipped + ": " + fell);
+    }
+
+    // turns a piece and its riders around a point
+    private static void Spin(Item item, Vector3 pivot, Vector3 axis, float angle)
+    {
+        item.root.RotateAround(pivot, axis, angle);
+        for (int f = 0; f < item.followers.Count; f++)
+        {
+            item.followers[f].RotateAround(pivot, axis, angle);
+        }
+    }
+
+    // saves the transforms of a piece and its riders
+    private static Saved[] Save(Item item)
+    {
+        Saved[] saved = new Saved[item.followers.Count + 1];
+        saved[0].position = item.root.position;
+        saved[0].rotation = item.root.rotation;
+        for (int f = 0; f < item.followers.Count; f++)
+        {
+            saved[f + 1].position = item.followers[f].position;
+            saved[f + 1].rotation = item.followers[f].rotation;
+        }
+
+        return saved;
+    }
+
+    // puts a piece and its riders back from a save
+    private static void Load(Item item, Saved[] saved)
+    {
+        item.root.position = saved[0].position;
+        item.root.rotation = saved[0].rotation;
+        for (int f = 0; f < item.followers.Count; f++)
+        {
+            item.followers[f].position = saved[f + 1].position;
+            item.followers[f].rotation = saved[f + 1].rotation;
+        }
+
+        item.hasBounds = false;
+    }
+
+    // box around the piece and its riders, from the renderers
+    private static bool GetBox(Item item, out Bounds box)
+    {
+        box = new Bounds();
+        bool found = false;
+
+        Renderer[] parts = item.root.GetComponentsInChildren<Renderer>();
+        for (int r = 0; r < parts.Length; r++)
+        {
+            if (!found)
+            {
+                box = parts[r].bounds;
+                found = true;
+            }
+            else
+            {
+                box.Encapsulate(parts[r].bounds);
+            }
+        }
+
+        for (int f = 0; f < item.followers.Count; f++)
+        {
+            Renderer[] riderParts = item.followers[f].GetComponentsInChildren<Renderer>();
+            for (int r = 0; r < riderParts.Length; r++)
+            {
+                if (!found)
+                {
+                    box = riderParts[r].bounds;
+                    found = true;
+                }
+                else
+                {
+                    box.Encapsulate(riderParts[r].bounds);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    // true when nothing solid sits inside the box and it stays out of keep clear zones
+    private static bool LooseClear(FurnitureLayout layout, Item item, Bounds box)
+    {
+        Vector2 center = new Vector2(box.center.x, box.center.z);
+        Vector2 half = new Vector2(box.extents.x, box.extents.z);
+        if (HitsReserved(layout, center, half))
+        {
+            return false;
+        }
+
+        // box shrunk so the floor and walls beside it do not count
+        float low = box.min.y + 0.06f;
+        float high = box.max.y - 0.03f;
+        if (high <= low)
+        {
+            return true;
+        }
+
+        Vector3 boxCenter = new Vector3(box.center.x, (low + high) * 0.5f, box.center.z);
+        Vector3 boxHalf = new Vector3(Mathf.Max(0.02f, box.extents.x - 0.04f), (high - low) * 0.5f, Mathf.Max(0.02f, box.extents.z - 0.04f));
+
+        // colliders of this piece and its riders do not count
+        HashSet<Collider> own = new HashSet<Collider>(item.root.GetComponentsInChildren<Collider>());
+        for (int f = 0; f < item.followers.Count; f++)
+        {
+            Collider[] riderCols = item.followers[f].GetComponentsInChildren<Collider>();
+            for (int c = 0; c < riderCols.Length; c++)
+            {
+                own.Add(riderCols[c]);
+            }
+        }
+
+        Physics.SyncTransforms();
+        Collider[] hits = Physics.OverlapBox(boxCenter, boxHalf, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+        for (int h = 0; h < hits.Length; h++)
+        {
+            if (own.Contains(hits[h]))
+            {
+                continue;
+            }
+
+            if (hits[h].GetComponentInParent<Collectible>() != null)
+            {
+                continue;
+            }
+
+            if (hits[h].GetComponentInParent<NavMeshAgent>() != null || hits[h].GetComponentInParent<CharacterController>() != null)
+            {
+                continue;
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    // turns a piece 12 to 40 degrees off the wall, smaller turns if the big one does not fit
+    private static bool TryTurn(FurnitureLayout layout, Item item, System.Random rng)
+    {
+        Vector2 center;
+        Vector2 half;
+        CurrentRect(item, out center, out half);
+        Vector3 pivot = new Vector3(center.x, item.bottomY, center.y);
+
+        // random side and size
+        float sign = rng.Next(2) == 0 ? -1f : 1f;
+        float angle = sign * (12f + (float)rng.NextDouble() * 28f);
+        float[] scales = { 1f, 0.6f, 0.35f };
+
+        Saved[] before = Save(item);
+        for (int s = 0; s < scales.Length; s++)
+        {
+            Spin(item, pivot, Vector3.up, angle * scales[s]);
+
+            Bounds box;
+            if (GetBox(item, out box) && LooseClear(layout, item, box))
+            {
+                item.hasBounds = true;
+                item.bounds = box;
+                return true;
+            }
+
+            Load(item, before);
+        }
+
+        return false;
+    }
+
+    // lays a small piece on its side, tries all four directions in random order
+    private static bool TryTip(FurnitureLayout layout, Item item, System.Random rng)
+    {
+        Vector2 center;
+        Vector2 half;
+        CurrentRect(item, out center, out half);
+        Vector3 pivot = new Vector3(center.x, item.bottomY, center.y);
+
+        List<Vector3> axes = new List<Vector3>();
+        axes.Add(Vector3.right);
+        axes.Add(Vector3.left);
+        axes.Add(Vector3.forward);
+        axes.Add(Vector3.back);
+        Shuffle(axes, rng);
+
+        Saved[] before = Save(item);
+        for (int a = 0; a < axes.Count; a++)
+        {
+            Spin(item, pivot, axes[a], 90f);
+
+            // set the lowest point back on the floor
+            Bounds box;
+            if (!GetBox(item, out box))
+            {
+                Load(item, before);
+                continue;
+            }
+
+            float drop = item.bottomY - box.min.y;
+            item.root.position += Vector3.up * drop;
+            for (int f = 0; f < item.followers.Count; f++)
+            {
+                item.followers[f].position += Vector3.up * drop;
+            }
+
+            if (GetBox(item, out box) && LooseClear(layout, item, box))
+            {
+                item.hasBounds = true;
+                item.bounds = box;
+                return true;
+            }
+
+            Load(item, before);
+        }
+
+        return false;
     }
 
     // counts a failure reason

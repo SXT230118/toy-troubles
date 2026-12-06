@@ -321,9 +321,21 @@ public class CollectibleManager : MonoBehaviour
         float size = 20f;
         float gap = 4f;
         int slots = limitCarrying ? carryLimit : Carried;
+
+        // top row sits just under the floor bar, left edges line up
+        float startX = 20f;
+        float startY = 52f;
+        float barLeft;
+        float barBottom;
+        if (GetFloorBarEdges(out barLeft, out barBottom))
+        {
+            startX = barLeft;
+            startY = barBottom + 6f;
+        }
+
         for (int i = 0; i < slots; i++)
         {
-            Rect slot = new Rect(20f + i * (size + gap), 52f, size, size);
+            Rect slot = new Rect(startX + i * (size + gap), startY, size, size);
             GUI.color = new Color(0f, 0f, 0f, 0.6f);
             GUI.DrawTexture(slot, Texture2D.whiteTexture);
 
@@ -346,16 +358,66 @@ public class CollectibleManager : MonoBehaviour
         labelStyle.fontSize = 22;
         labelStyle.alignment = TextAnchor.MiddleLeft;
 
-        float labelX = 20f + slots * (size + gap) + 6f;
+        float labelX = startX + slots * (size + gap) + 6f;
         string carrying = limitCarrying ? Carried + "/" + carryLimit : Carried.ToString();
         string text = "Carrying " + carrying + "   Banked " + Banked + "/" + Total;
-        Rect labelRect = new Rect(labelX, 48f, 400f, 30f);
+        Rect labelRect = new Rect(labelX, startY - 4f, 400f, 30f);
 
         // dark copy one pixel off gives the text an outline so it reads on any floor
         labelStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
         GUI.Label(new Rect(labelRect.x + 1.5f, labelRect.y + 1.5f, labelRect.width, labelRect.height), text, labelStyle);
         labelStyle.normal.textColor = Color.white;
         GUI.Label(labelRect, text, labelStyle);
+    }
+
+    // floor bar rect, found on first use
+    private RectTransform _floorBar;
+
+    // reusable corner array so no garbage each frame
+    private readonly Vector3[] _barCorners = new Vector3[4];
+
+    // left edge and bottom edge of the floor bar in OnGUI pixels, y counts down from the top
+    // false when the scene has no floor bar, caller keeps its default spot
+    private bool GetFloorBarEdges(out float left, out float bottom)
+    {
+        left = 0f;
+        bottom = 0f;
+
+        // look for the bar once, its background is the parent of the fill image
+        if (_floorBar == null)
+        {
+            FloorTimerUI barUi = FindAnyObjectByType<FloorTimerUI>();
+            if (barUi == null || barUi.fillImage == null)
+            {
+                return false;
+            }
+
+            RectTransform fill = barUi.fillImage.rectTransform;
+            _floorBar = fill.parent as RectTransform;
+            if (_floorBar == null)
+            {
+                _floorBar = fill;
+            }
+        }
+
+        // corner 0 is bottom left, in world space
+        _floorBar.GetWorldCorners(_barCorners);
+
+        // overlay canvas has no camera, other modes use the canvas camera
+        Canvas canvas = _floorBar.GetComponentInParent<Canvas>();
+        Camera cam = null;
+        if (canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+        {
+            cam = canvas.rootCanvas.worldCamera;
+        }
+
+        // world corner to screen pixels, y counts up from the bottom
+        Vector2 bottomLeft = RectTransformUtility.WorldToScreenPoint(cam, _barCorners[0]);
+
+        // flip y so it counts down from the top like OnGUI
+        left = bottomLeft.x;
+        bottom = Screen.height - bottomLeft.y;
+        return true;
     }
 
     // handwritten font loaded from a Resources folder, found on first use

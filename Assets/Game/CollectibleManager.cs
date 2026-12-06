@@ -109,19 +109,156 @@ public class CollectibleManager : MonoBehaviour
 
         ToyTroubles.Audio.Sfx.Play(ToyTroubles.Audio.Sfx.Bank);
 
-        // each toy takes the next free spot on the bed
-        for (int i = 0; i < _carriedToys.Count; i++)
+        // shelf spots are picked by toy size, the biggest toys go first so they get the open top shelf
+        int slotCount = bed.slots == null ? 0 : bed.slots.Length;
+        if (_slotUsed == null || _slotUsed.Length != slotCount)
         {
+            _slotUsed = new bool[slotCount];
+        }
+
+        List<Collectible> bySize = new List<Collectible>(_carriedToys);
+        bySize.Sort((a, b) => b.GetSize().y.CompareTo(a.GetSize().y));
+
+        int overflow = 0;
+        for (int i = 0; i < bySize.Count; i++)
+        {
+            Collectible toy = bySize[i];
+            int slot = PickSlot(bed, toy);
+
             Vector3 spot;
             Quaternion facing;
-            bed.GetSlot(Banked + i, out spot, out facing);
-            _carriedToys[i].PlaceOnBed(spot, facing);
+            if (slot >= 0)
+            {
+                _slotUsed[slot] = true;
+                spot = bed.slots[slot].position;
+                facing = bed.slots[slot].rotation;
+            }
+            else
+            {
+                // no shelf spot left, falls back to the rows on the bed
+                bed.GetSlot(slotCount + Banked + overflow, out spot, out facing);
+                overflow++;
+            }
+
+            toy.PlaceOnBed(spot, facing);
         }
 
         Banked += Carried;
         Carried = 0;
         _carriedToys.Clear();
         ApplyWeight();
+    }
+
+    // which shelf spots are taken
+    private bool[] _slotUsed;
+
+    // room above a shelf spot before the next shelf, the board between them takes some space
+    private const float BoardThickness = 0.07f;
+
+    // tallest a toy may be on the top shelf, which has nothing above it
+    private const float TopShelfHeight = 1f;
+
+    // free spot where the toy fits, tightest fit first so small toys leave the top for big ones
+    // when nothing fits the roomiest free spot is used and the toy is shrunk to fit
+    private int PickSlot(DepositZone bed, Collectible toy)
+    {
+        Vector3 size = toy.GetSize();
+        float width = Mathf.Max(size.x, size.z);
+
+        int best = -1;
+        float bestRoom = float.MaxValue;
+        int roomiest = -1;
+        float roomiestRoom = -1f;
+
+        for (int s = 0; s < bed.slots.Length; s++)
+        {
+            if (_slotUsed[s] || bed.slots[s] == null)
+            {
+                continue;
+            }
+
+            float room = SlotHeadroom(bed, s);
+            if (room > roomiestRoom)
+            {
+                roomiestRoom = room;
+                roomiest = s;
+            }
+
+            if (size.y <= room && width <= SlotWidth(bed, s) && room < bestRoom)
+            {
+                bestRoom = room;
+                best = s;
+            }
+        }
+
+        if (best >= 0)
+        {
+            return best;
+        }
+
+        if (roomiest >= 0)
+        {
+            toy.ShrinkToFit(roomiestRoom, SlotWidth(bed, roomiest));
+        }
+
+        return roomiest;
+    }
+
+    // height free above the spot, the closest spot above it on another shelf sets the limit
+    private float SlotHeadroom(DepositZone bed, int index)
+    {
+        float y = bed.slots[index].position.y;
+        float nextY = float.MaxValue;
+        for (int s = 0; s < bed.slots.Length; s++)
+        {
+            if (bed.slots[s] == null)
+            {
+                continue;
+            }
+
+            float other = bed.slots[s].position.y;
+            if (other > y + 0.05f && other < nextY)
+            {
+                nextY = other;
+            }
+        }
+
+        if (nextY == float.MaxValue)
+        {
+            return TopShelfHeight;
+        }
+
+        return nextY - y - BoardThickness;
+    }
+
+    // width free around the spot, set by the nearest spot on the same shelf
+    private float SlotWidth(DepositZone bed, int index)
+    {
+        Vector3 here = bed.slots[index].position;
+        float nearest = float.MaxValue;
+        for (int s = 0; s < bed.slots.Length; s++)
+        {
+            if (s == index || bed.slots[s] == null)
+            {
+                continue;
+            }
+
+            Vector3 there = bed.slots[s].position;
+            if (Mathf.Abs(there.y - here.y) > 0.05f)
+            {
+                continue;
+            }
+
+            nearest = Mathf.Min(nearest, Vector3.Distance(there, here));
+        }
+
+        // a lone spot on its shelf has no neighbor to bump into
+        if (nearest == float.MaxValue)
+        {
+            return 0.6f;
+        }
+
+        return nearest - 0.02f;
     }
 
     // reaching the bed with toys still in hand banks them too, so they count on the win screen
@@ -198,10 +335,29 @@ public class CollectibleManager : MonoBehaviour
             }
         }
 
-        // label with carried and banked counts
-        GUI.color = Color.white;
+        // label with carried and banked counts, in the handwritten font the other UI uses
+        if (_hudFont == null)
+        {
+            _hudFont = Resources.Load<Font>("handwrittenFont");
+        }
+
+        GUIStyle labelStyle = new GUIStyle(GUI.skin.label);
+        labelStyle.font = _hudFont;
+        labelStyle.fontSize = 22;
+        labelStyle.alignment = TextAnchor.MiddleLeft;
+
         float labelX = 20f + slots * (size + gap) + 6f;
         string carrying = limitCarrying ? Carried + "/" + carryLimit : Carried.ToString();
-        GUI.Label(new Rect(labelX, 52f, 300f, 24f), "Carrying " + carrying + "   Banked " + Banked + "/" + Total);
+        string text = "Carrying " + carrying + "   Banked " + Banked + "/" + Total;
+        Rect labelRect = new Rect(labelX, 48f, 400f, 30f);
+
+        // dark copy one pixel off gives the text an outline so it reads on any floor
+        labelStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
+        GUI.Label(new Rect(labelRect.x + 1.5f, labelRect.y + 1.5f, labelRect.width, labelRect.height), text, labelStyle);
+        labelStyle.normal.textColor = Color.white;
+        GUI.Label(labelRect, text, labelStyle);
     }
+
+    // handwritten font loaded from a Resources folder, found on first use
+    private Font _hudFont;
 }

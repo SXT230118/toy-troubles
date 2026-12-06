@@ -80,6 +80,7 @@ public static class FurnitureRandomizer
         }
 
         _doneScene = handle;
+        ClearCache(items);
 
         System.Random rng = new System.Random(seed ^ 0x5bd1e995);
         Dictionary<string, int> reasons = new Dictionary<string, int>();
@@ -137,6 +138,7 @@ public static class FurnitureRandomizer
         }
 
         // original layout must pass its own checks
+        ClearCache(items);
         Physics.SyncTransforms();
         string originalWhy;
         Item originalBad;
@@ -547,7 +549,8 @@ public static class FurnitureRandomizer
         Shuffle(order, rng);
 
         // big pieces first, small ones fill the gaps, the stable sort keeps the random order inside a size group
-        order = order.OrderBy(index => items[index].locked ? -1000 : -Mathf.FloorToInt(items[index].half.x * items[index].half.y * 4f / 0.4f)).ToList();
+        // pieces that stay near an anchor come after all the others so the anchor is placed first
+        order = order.OrderBy(index => items[index].locked ? -1000 : AnchorDepth(items, items[index]) * 10000 - Mathf.FloorToInt(items[index].half.x * items[index].half.y * 4f / 0.4f)).ToList();
         _failedItem = null;
 
         List<Item> placed = new List<Item>();
@@ -587,6 +590,39 @@ public static class FurnitureRandomizer
                 if (!item.locked && HitsReserved(layout, center, half))
                 {
                     continue;
+                }
+
+                if (!item.locked)
+                {
+                    // spots inside walls or fixed furniture are skipped right away
+                    if (PoseBlocked(item, candidates[c], center, half))
+                    {
+                        continue;
+                    }
+
+                    // stays close to its anchor, a chair by its table
+                    if (!string.IsNullOrEmpty(item.data.anchor))
+                    {
+                        Item anchorItem = null;
+                        for (int k = 0; k < placed.Count; k++)
+                        {
+                            if (placed[k].data.label == item.data.anchor)
+                            {
+                                anchorItem = placed[k];
+                            }
+                        }
+
+                        if (anchorItem != null)
+                        {
+                            Vector2 anchorCenter;
+                            Vector2 anchorHalf;
+                            GetRect(anchorItem, anchorItem.data.poses[anchorItem.pose], out anchorCenter, out anchorHalf);
+                            if (Vector2.Distance(center, anchorCenter) > item.data.anchorDistance)
+                            {
+                                continue;
+                            }
+                        }
+                    }
                 }
 
                 bool clash = false;
@@ -633,6 +669,113 @@ public static class FurnitureRandomizer
         }
 
         return true;
+    }
+
+    // 0 for a piece with no anchor, 1 when its anchor has none, 2 when its anchor has one too
+    private static int AnchorDepth(List<Item> items, Item item)
+    {
+        int depth = 0;
+        Item current = item;
+        while (current != null && !string.IsNullOrEmpty(current.data.anchor) && depth < 5)
+        {
+            depth++;
+            Item next = null;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].data.label == current.data.anchor)
+                {
+                    next = items[i];
+                }
+            }
+
+            current = next;
+        }
+
+        return depth;
+    }
+
+    // colliders that belong to the movable pieces, they do not count as blockers
+    private static HashSet<Collider> _ownColliders = new HashSet<Collider>();
+
+    // answers already known, per piece and pose, 0 unknown, 1 free, -1 blocked
+    private static Dictionary<Item, sbyte[]> _poseCache = new Dictionary<Item, sbyte[]>();
+
+    // call before a new set of layouts, the pieces are at their original places then
+    public static void ClearCache(List<Item> items)
+    {
+        _poseCache.Clear();
+        _ownColliders.Clear();
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            Collider[] cols = items[i].root.GetComponentsInChildren<Collider>();
+            for (int c = 0; c < cols.Length; c++)
+            {
+                _ownColliders.Add(cols[c]);
+            }
+
+            for (int f = 0; f < items[i].followers.Count; f++)
+            {
+                Collider[] fcols = items[i].followers[f].GetComponentsInChildren<Collider>();
+                for (int c = 0; c < fcols.Length; c++)
+                {
+                    _ownColliders.Add(fcols[c]);
+                }
+            }
+        }
+    }
+
+    // true when a wall or a fixed piece of furniture sits inside the piece at this pose
+    private static bool PoseBlocked(Item item, int poseIndex, Vector2 center, Vector2 half)
+    {
+        // the original place is always fine
+        if (poseIndex == 0)
+        {
+            return false;
+        }
+
+        sbyte[] known;
+        if (!_poseCache.TryGetValue(item, out known))
+        {
+            known = new sbyte[item.data.poses.Length];
+            _poseCache[item] = known;
+        }
+
+        if (known[poseIndex] != 0)
+        {
+            return known[poseIndex] < 0;
+        }
+
+        bool blocked = false;
+        float height = item.topY - item.bottomY;
+
+        // flat pieces have nothing to hit
+        if (height >= 0.12f)
+        {
+            float low = item.bottomY + 0.06f;
+            float high = item.topY - 0.03f;
+            Vector3 boxCenter = new Vector3(center.x, (low + high) * 0.5f, center.y);
+            Vector3 boxHalf = new Vector3(Mathf.Max(0.02f, half.x - 0.04f), Mathf.Max(0.02f, (high - low) * 0.5f), Mathf.Max(0.02f, half.y - 0.04f));
+
+            Collider[] hits = Physics.OverlapBox(boxCenter, boxHalf, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            for (int h = 0; h < hits.Length && !blocked; h++)
+            {
+                if (_ownColliders.Contains(hits[h]))
+                {
+                    continue;
+                }
+
+                if (hits[h].GetComponentInParent<Collectible>() != null || hits[h].GetComponentInParent<NavMeshAgent>() != null || hits[h].GetComponentInParent<CharacterController>() != null)
+                {
+                    continue;
+                }
+
+                blocked = true;
+            }
+        }
+
+        known[poseIndex] = (sbyte)(blocked ? -1 : 1);
+        return blocked;
     }
 
     // footprint on the floor for a pose, turns are multiples of 90 so the box stays square to the axes

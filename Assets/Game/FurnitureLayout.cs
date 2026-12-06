@@ -30,6 +30,12 @@ public class FurnitureLayout : ScriptableObject
         // things that ride along with this piece, plates on a table and so on
         public Follower[] followers;
 
+        // label of a piece this one stays close to, a chair near its table, empty means anywhere
+        public string anchor;
+
+        // how far the middle of this piece may be from the middle of its anchor, meters
+        public float anchorDistance;
+
         // room number, used by the spread rule so one room does not get crowded in one spot
         public int room;
 

@@ -113,6 +113,9 @@ namespace ToyTroubles.Player
         float _speed;
         float _animSpeed;
         float _verticalVelocity;
+
+        // true only when the controller really rests on something below, not when the wide ground sphere just touches a wall or ledge
+        bool _supported;
         float _targetRotation;
         float _rotationVelocity;
         Vector3 _moveDirection;
@@ -200,6 +203,7 @@ namespace ToyTroubles.Player
         void GroundCheck()
         {
             bool grounded = _controller.isGrounded;
+            _supported = grounded;
             if (!grounded && GroundLayers.value != 0)
             {
                 var p = transform.position + Vector3.up * -GroundedOffset;
@@ -255,13 +259,15 @@ namespace ToyTroubles.Player
                     Animator.SetTrigger(JumpId);
                 }
             }
-            else if (Grounded && _verticalVelocity < 0f)
+            else if (Grounded && _supported && _verticalVelocity < 0f)
             {
                 // small push down keeps the controller snapped to the ground and isGrounded true
+                // only when really standing, a ground sphere touching a ledge or wall must not hold the bear in the air
                 _verticalVelocity = -2f;
             }
 
-            if (!Grounded || _verticalVelocity > 0f)
+            // sphere only grounding still lets the bear jump, but gravity keeps pulling so it falls off ledges
+            if (!Grounded || !_supported || _verticalVelocity > 0f)
                 _verticalVelocity = Mathf.Max(_verticalVelocity + Gravity * Time.deltaTime, TerminalVelocity);
 
             // bonk: stop rising when the head hits a ceiling

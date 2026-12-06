@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// tints the house red and darkens the edges while a roomba chases the bear
+// tints the house red and darkens the edges while a roomba or cat chases the bear
 // put on GameRules, finds roombas, lights and the global volume by itself
 public class ChaseAtmosphere : MonoBehaviour
 {
@@ -46,6 +46,9 @@ public class ChaseAtmosphere : MonoBehaviour
     // roombas in the scene
     private VacuumEnemy[] _enemies;
 
+    // cats in the scene
+    private CatEnemy[] _cats;
+
     // all lights and their starting values
     private Light[] _lights;
     private Color[] _baseColors;
@@ -67,6 +70,7 @@ public class ChaseAtmosphere : MonoBehaviour
     {
         // find roombas and lights
         _enemies = FindObjectsByType<VacuumEnemy>();
+        _cats = FindObjectsByType<CatEnemy>();
         _lights = FindObjectsByType<Light>();
 
         // remember starting light values
@@ -106,6 +110,16 @@ public class ChaseAtmosphere : MonoBehaviour
         for (int i = 0; i < _enemies.Length; i++)
         {
             if (_enemies[i] != null && _enemies[i].IsChasing)
+            {
+                chased = true;
+                break;
+            }
+        }
+
+        // a cat chase counts too
+        for (int i = 0; i < _cats.Length; i++)
+        {
+            if (_cats[i] != null && _cats[i].IsChasing)
             {
                 chased = true;
                 break;

@@ -38,6 +38,7 @@ namespace ToyTroubles.Audio
         static ChaseNoise _instance;
 
         VacuumEnemy[] _enemies;
+        CatEnemy[] _cats;
         AudioSource _source;
         float _mix;      // 0 silent .. 1 full chase, main thread
         float _build;    // 0 .. 1 how long this chase has gone on
@@ -63,7 +64,7 @@ namespace ToyTroubles.Audio
         static void SpawnIfNeeded()
         {
             if (FindAnyObjectByType<ChaseNoise>() != null) return;
-            if (FindAnyObjectByType<VacuumEnemy>() == null) return;
+            if (FindAnyObjectByType<VacuumEnemy>() == null && FindAnyObjectByType<CatEnemy>() == null) return;
             new GameObject("ChaseNoise").AddComponent<ChaseNoise>();
         }
 
@@ -77,6 +78,7 @@ namespace ToyTroubles.Audio
         void Start()
         {
             _enemies = FindObjectsByType<VacuumEnemy>();
+            _cats = FindObjectsByType<CatEnemy>();
             _sampleRate = AudioSettings.outputSampleRate;
 
             // a silent looping clip keeps the source running; the sound is added in OnAudioFilterRead
@@ -96,6 +98,10 @@ namespace ToyTroubles.Audio
             if (_enemies != null)
                 foreach (var e in _enemies)
                     if (e != null && e.IsChasing) { chased = true; break; }
+            // a cat chase gets the same noise
+            if (!chased && _cats != null)
+                foreach (var c in _cats)
+                    if (c != null && c.IsChasing) { chased = true; break; }
 
             // quiet while paused, and once the round is over
             if (Time.timeScale == 0f) chased = false;

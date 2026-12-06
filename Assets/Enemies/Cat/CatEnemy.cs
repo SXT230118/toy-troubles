@@ -17,6 +17,9 @@ public class CatEnemy : MonoBehaviour
     [Header("Patrol")]
     public float patrolRadius = 3.5f;
     public float repickSeconds = 3f;
+    // each new patrol point first moves the patrol center this far toward where the cat stands now
+    // 0 keeps it around its start, around 0.5 lets it wander slowly across the house
+    [Range(0f, 1f)] public float wanderDrift = 0.15f;
 
     [Header("Chase")]
     public float detectRange = 6f;
@@ -343,6 +346,9 @@ public class CatEnemy : MonoBehaviour
     {
         _patrolTimer = 0f;
         if (!_agent.isOnNavMesh) return;
+
+        // patrol center follows the cat a little, so it does not stay in one corner
+        _homePos = Vector3.Lerp(_homePos, transform.position, wanderDrift);
 
         for (int i = 0; i < 8; i++)
         {

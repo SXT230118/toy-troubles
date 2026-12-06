@@ -82,11 +82,24 @@ namespace ToyTroubles.Polish
 
         void Apply()
         {
-            _color.postExposure.Override(exposure);
+            // nightmare mode shifts the grade colder, darker and greyer
+            float exposureNow = exposure;
+            float saturationNow = saturation;
+            Color filterNow = colorFilter;
+            float temperatureNow = temperature;
+            if (NightmareMode.Enabled)
+            {
+                exposureNow = exposure + NightmareMode.ExposureShift;
+                saturationNow = saturation + NightmareMode.SaturationShift;
+                filterNow = colorFilter * NightmareMode.ColorFilter;
+                temperatureNow = temperature + NightmareMode.TemperatureShift;
+            }
+
+            _color.postExposure.Override(exposureNow);
             _color.contrast.Override(contrast);
-            _color.saturation.Override(saturation);
-            _color.colorFilter.Override(colorFilter);
-            _white.temperature.Override(temperature);
+            _color.saturation.Override(saturationNow);
+            _color.colorFilter.Override(filterNow);
+            _white.temperature.Override(temperatureNow);
 
             _dof.active = depthOfField && _dofWeight > 0.001f;
             _dof.mode.Override(DepthOfFieldMode.Bokeh);

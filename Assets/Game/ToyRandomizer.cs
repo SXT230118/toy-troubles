@@ -72,7 +72,9 @@ public static class ToyRandomizer
             return;
         }
 
+        // furniture first, toys are measured against the new layout
         int seed = ForcedSeed > 0 ? ForcedSeed : System.Environment.TickCount;
+        FurnitureRandomizer.Run(seed);
 
         ToyPool pool = UnityEngine.Object.FindAnyObjectByType<ToyPool>();
         if (pool == null || pool.toys == null || pool.toys.Length == 0)
@@ -81,6 +83,12 @@ public static class ToyRandomizer
         }
 
         _doneScene = scene.handle.GetRawData();
+
+        // nightmare look goes on before any Start so later scripts take it as their base
+        if (NightmareMode.Enabled)
+        {
+            NightmareMode.ApplyLook();
+        }
 
         // hand placed toys, their places are spots too
         List<Collectible> originals = new List<Collectible>(UnityEngine.Object.FindObjectsByType<Collectible>());

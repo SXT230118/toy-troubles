@@ -25,6 +25,8 @@ namespace ToyTroubles.Polish
         {
             if (FindAnyObjectByType<SunBeams>() != null) return;
             if (GameObject.Find("House/Windows") == null) return;
+            // no sunshine at night
+            if (NightmareMode.Enabled) return;
             new GameObject("SunBeams").AddComponent<SunBeams>();
         }
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Events;
@@ -88,6 +89,38 @@ public class VacuumEnemy : MonoBehaviour
 
     // true means walls block sight, bear cannot be spotted through them
     public bool requireLineOfSight = true;
+
+    [Header("Senses")]
+
+    // true means the bear is noticed over a moment, not the instant it is seen
+    public bool useSuspicion = true;
+
+    // seconds in view to notice the bear at the edge of detect range, closer and louder is faster
+    public float noticeSeconds = 0.2f;
+
+    // seconds for the suspicion to drain once the bear is out of sight
+    public float suspicionDecaySeconds = 3f;
+
+    // true means a loud bear close by is heard without line of sight
+    public bool useHearing = true;
+
+    // flat distance where sprinting and jumping can be heard
+    public float hearRange = 2.5f;
+
+    // bear flat speed above this is loud, walk is about 0.55 and sprint about 1.5
+    public float hearSpeed = 1f;
+
+    // other roombas on patrol this close check the spot where one roomba started a chase
+    public float alertRadius = 6f;
+
+    // true means the roomba only spots the bear when it could actually drive there without a long detour
+    public bool requirePathNearby = true;
+
+    // longest walk to the bear as a multiple of the straight distance, bigger means more detours still count
+    public float maxPathRatio = 1.8f;
+
+    // seconds between walking distance checks, the check costs more than a ray
+    public float pathCheckInterval = 0.25f;
 
     // height of the sight line, above box tops but below walls
     public float sightHeight = 0.35f;
@@ -188,6 +221,25 @@ public class VacuumEnemy : MonoBehaviour
 
     // counts up to tetherSeconds
     private float _farTimer;
+
+    // 0 nothing noticed, 1 the bear is spotted
+    private float _suspicion;
+
+    // true while frozen and watching, so the stop is undone when the suspicion drains
+    private bool _watching;
+
+    // every roomba in the scene, used to pass on alerts
+    private static List<VacuumEnemy> _all = new List<VacuumEnemy>();
+
+    void OnEnable()
+    {
+        _all.Add(this);
+    }
+
+    void OnDisable()
+    {
+        _all.Remove(this);
+    }
 
     // bear position last frame, for working out its velocity
     private Vector3 _prevBearPos;
@@ -353,10 +405,70 @@ public class VacuumEnemy : MonoBehaviour
     private void UpdatePatrol(bool bearOnFloor, float flatDistance)
     {
         // spotted bear
-        if (CanSpotBear(bearOnFloor, flatDistance))
+        bool spotted = CanSpotBear(bearOnFloor, flatDistance);
+        if (!useSuspicion)
         {
-            EnterChase();
-            return;
+            if (spotted)
+            {
+                EnterChase();
+                return;
+            }
+        }
+        else
+        {
+            if (spotted)
+            {
+                // closer bear is noticed faster, a loud one faster still
+                float rate = 1f / Mathf.Max(noticeSeconds, 0.05f);
+                float closeness = Mathf.Clamp01(1f - flatDistance / Mathf.Max(detectRange, 0.1f));
+                rate = rate * (1f + closeness * 2f);
+                if (_bearVelocity.magnitude > hearSpeed)
+                {
+                    rate = rate * 2f;
+                }
+
+                _suspicion = Mathf.Min(1f, _suspicion + rate * Time.deltaTime);
+            }
+            else
+            {
+                _suspicion = Mathf.Max(0f, _suspicion - Time.deltaTime / Mathf.Max(suspicionDecaySeconds, 0.05f));
+            }
+
+            // full means the chase starts
+            if (_suspicion >= 1f)
+            {
+                _suspicion = 0f;
+                _watching = false;
+                EnterChase();
+                return;
+            }
+
+            // lamp warms from cyan to red as the suspicion grows
+            if (_suspicion > 0.05f)
+            {
+                SetLamp(Color.Lerp(Color.cyan, Color.red, _suspicion));
+            }
+
+            // a lot of suspicion means stop and watch, a little keeps it patrolling
+            if (_suspicion > 0.3f)
+            {
+                _watching = true;
+                _agent.isStopped = true;
+                return;
+            }
+
+            // suspicion dropped, carry on patrolling
+            if (_watching)
+            {
+                _watching = false;
+                _agent.isStopped = false;
+            }
+
+            // fully calm again
+            if (_suspicion <= 0.05f)
+            {
+                SetLamp(Color.cyan);
+            }
         }
 
         // count time spent far away from bear
@@ -583,6 +695,11 @@ public class VacuumEnemy : MonoBehaviour
         // chase starts with bear in view
         _lastSeen = _player.transform.position;
 
+        // tell roombas on patrol nearby where the bear is
+        AlertOthers(_lastSeen);
+        _suspicion = 0f;
+        _watching = false;
+
         _relocating = false;
         _farTimer = 0f;
         _beatTimer = 0f;
@@ -597,6 +714,51 @@ public class VacuumEnemy : MonoBehaviour
         _repathTimer = repathInterval;
 
         SetLamp(Color.red);
+    }
+
+    // sends nearby patrolling roombas to the spot where the bear was seen
+    private void AlertOthers(Vector3 spot)
+    {
+        for (int i = 0; i < _all.Count; i++)
+        {
+            VacuumEnemy other = _all[i];
+            if (other == null || other == this)
+            {
+                continue;
+            }
+
+            // only roombas that are just wandering
+            if (other._state != State.Patrol)
+            {
+                continue;
+            }
+
+            Vector3 gap = other.transform.position - transform.position;
+            gap.y = 0f;
+            if (gap.magnitude > alertRadius)
+            {
+                continue;
+            }
+
+            other.ReceiveAlert(spot);
+        }
+    }
+
+    // goes to check the spot another roomba reported, at searching speed and without the calm pause
+    private void ReceiveAlert(Vector3 spot)
+    {
+        _lastSeen = spot;
+        _suspicion = 0f;
+        _watching = false;
+        EnterSearch();
+
+        // still in search means a path was found
+        if (_state == State.Search)
+        {
+            _beatTimer = 0f;
+            _agent.isStopped = false;
+            _agent.speed = searchSpeed;
+        }
     }
 
     // switch to patrol
@@ -711,8 +873,92 @@ public class VacuumEnemy : MonoBehaviour
             return false;
         }
 
+        // a loud bear close by is heard through walls, but still has to be reachable
+        if (CanHearBear(flatDistance))
+        {
+            return PathIsShort(flatDistance);
+        }
+
         // must be in view
-        return CanSeeBear();
+        if (!CanSeeBear())
+        {
+            return false;
+        }
+
+        // must be reachable without a long detour
+        return PathIsShort(flatDistance);
+    }
+
+    // true if the bear is close and moving fast over the ground, sprinting makes the noise
+    private bool CanHearBear(float flatDistance)
+    {
+        if (!useHearing)
+        {
+            return false;
+        }
+
+        if (flatDistance >= hearRange)
+        {
+            return false;
+        }
+
+        return _bearVelocity.magnitude > hearSpeed;
+    }
+
+    // last answer of the walking distance check and the time left until the next one
+    private bool _pathShort = true;
+    private float _pathTimer;
+
+    // true if the walk to the bear is not much longer than the straight distance
+    // checked every pathCheckInterval seconds, in between the last answer is used
+    private bool PathIsShort(float flatDistance)
+    {
+        if (!requirePathNearby)
+        {
+            return true;
+        }
+
+        _pathTimer -= Time.deltaTime;
+        if (_pathTimer > 0f)
+        {
+            return _pathShort;
+        }
+
+        _pathTimer = pathCheckInterval;
+
+        // bear spot on the NavMesh, if there is none close by do not block the spot
+        NavMeshHit bearHit;
+        if (!NavMesh.SamplePosition(_player.transform.position, out bearHit, 0.5f, NavMesh.AllAreas))
+        {
+            _pathShort = true;
+            return true;
+        }
+
+        // path for this agent type, the roombas have their own small type
+        NavMeshQueryFilter filter = new NavMeshQueryFilter();
+        filter.agentTypeID = _agent.agentTypeID;
+        filter.areaMask = _agent.areaMask;
+
+        NavMeshPath path = new NavMeshPath();
+        bool found = NavMesh.CalculatePath(transform.position, bearHit.position, filter, path);
+
+        // no full path means it cannot get there
+        if (!found || path.status != NavMeshPathStatus.PathComplete)
+        {
+            _pathShort = false;
+            return false;
+        }
+
+        // add up the legs of the path
+        float length = 0f;
+        for (int i = 1; i < path.corners.Length; i++)
+        {
+            length += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+        }
+
+        // small extra so a bear right next to it never fails on rounding
+        _pathShort = length <= flatDistance * maxPathRatio + 0.5f;
+        return _pathShort;
     }
 
     // true if nothing solid sits between roomba and bear

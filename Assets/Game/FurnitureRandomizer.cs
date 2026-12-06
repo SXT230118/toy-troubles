@@ -102,7 +102,7 @@ public static class FurnitureRandomizer
                 {
                     moved++;
                     Vector3 pose = items[i].data.poses[items[i].pose];
-                    log.Append("\n  " + items[i].data.label + " to x " + pose.x.ToString("0.00") + " z " + pose.y.ToString("0.00") + " turn " + pose.z.ToString("0"));
+                    log.Append("\n  " + items[i].data.label + " (" + items[i].followers.Count + " riders) to x " + pose.x.ToString("0.00") + " z " + pose.y.ToString("0.00") + " turn " + pose.z.ToString("0"));
                 }
             }
 
@@ -395,8 +395,8 @@ public static class FurnitureRandomizer
                 continue;
             }
 
-            // above the floor of the piece and not taller than it
-            if (b.min.y < min.y + 0.1f || b.max.y > max.y + 0.15f)
+            // bottom of the object is above the floor of the piece but not far above its top, so it sits on or inside it
+            if (b.min.y < min.y + 0.1f || b.min.y > max.y + 0.1f)
             {
                 continue;
             }

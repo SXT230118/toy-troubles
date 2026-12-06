@@ -42,6 +42,9 @@ public class Collectible : MonoBehaviour
     // the light made at start
     private Light _glow;
 
+    // true once picked up, stops two bear colliders taking the same toy
+    private bool _picked;
+
     void Start()
     {
         _startLocalPos = transform.localPosition;
@@ -97,6 +100,12 @@ public class Collectible : MonoBehaviour
             return;
         }
 
+        // already taken this frame
+        if (_picked)
+        {
+            return;
+        }
+
         // no manager means no rules, ignore
         if (CollectibleManager.Instance == null)
         {
@@ -106,6 +115,7 @@ public class Collectible : MonoBehaviour
         // hide the toy if the bear had room
         if (CollectibleManager.Instance.TryPickUp(this))
         {
+            _picked = true;
             gameObject.SetActive(false);
         }
     }

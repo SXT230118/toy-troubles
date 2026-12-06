@@ -120,6 +120,47 @@ public class Collectible : MonoBehaviour
         }
     }
 
+    // size of the toy in the world at its current turn, used to pick a shelf spot
+    public Vector3 GetSize()
+    {
+        Renderer[] parts = GetComponentsInChildren<Renderer>();
+        if (parts.Length == 0)
+        {
+            return Vector3.zero;
+        }
+
+        Bounds box = parts[0].bounds;
+        for (int i = 1; i < parts.Length; i++)
+        {
+            box.Encapsulate(parts[i].bounds);
+        }
+
+        return box.size;
+    }
+
+    // shrinks the toy so it fits a spot, never makes it bigger
+    public void ShrinkToFit(float maxHeight, float maxWidth)
+    {
+        Vector3 size = GetSize();
+        float width = Mathf.Max(size.x, size.z);
+        float factor = 1f;
+
+        if (size.y > maxHeight && size.y > 0.001f)
+        {
+            factor = Mathf.Min(factor, maxHeight / size.y);
+        }
+
+        if (width > maxWidth && width > 0.001f)
+        {
+            factor = Mathf.Min(factor, maxWidth / width);
+        }
+
+        if (factor < 1f)
+        {
+            transform.localScale = transform.localScale * factor;
+        }
+    }
+
     // called when the bear banks this toy, sets it down on the spot
     public void PlaceOnBed(Vector3 worldPosition, Quaternion worldRotation)
     {

@@ -72,7 +72,9 @@ public static class ToyRandomizer
             return;
         }
 
+        // furniture first, toys are measured against the new layout
         int seed = ForcedSeed > 0 ? ForcedSeed : System.Environment.TickCount;
+        FurnitureRandomizer.Run(seed);
 
         ToyPool pool = UnityEngine.Object.FindAnyObjectByType<ToyPool>();
         if (pool == null || pool.toys == null || pool.toys.Length == 0)

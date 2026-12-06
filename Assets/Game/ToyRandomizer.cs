@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using ToyTroubles.Player;
 
 // picks 8 toys and 8 places for them at the start of every run
 // places are the ToySpot markers plus the places the hand placed toys sit now

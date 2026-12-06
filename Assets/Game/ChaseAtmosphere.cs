@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -71,7 +72,20 @@ public class ChaseAtmosphere : MonoBehaviour
         // find roombas and lights
         _enemies = FindObjectsByType<VacuumEnemy>();
         _cats = FindObjectsByType<CatEnemy>();
-        _lights = FindObjectsByType<Light>();
+
+        // toy glow lights pulse on their own, so the chase look leaves them out
+        List<Light> kept = new List<Light>();
+        foreach (Light found in FindObjectsByType<Light>())
+        {
+            if (found.GetComponentInParent<Collectible>() != null)
+            {
+                continue;
+            }
+
+            kept.Add(found);
+        }
+
+        _lights = kept.ToArray();
 
         // remember starting light values
         _baseColors = new Color[_lights.Length];

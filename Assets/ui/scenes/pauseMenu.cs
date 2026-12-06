@@ -180,7 +180,13 @@ public class PauseMenu : MonoBehaviour
         Time.timeScale = 1f;
         Cursor.lockState = prevLock;
         Cursor.visible = prevVisible;
-        foreach (var s in disableWhilePaused) s.enabled = true;
+
+        // intro still owns the bear, it turns the controls on itself when it ends
+        if (!IntroSequence.Playing)
+        {
+            foreach (var s in disableWhilePaused) s.enabled = true;
+        }
+
         BackgroundMusic.SetMuffled(false);
 
         if (EventSystem.current != null)

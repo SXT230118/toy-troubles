@@ -43,6 +43,14 @@ public class CatEnemy : MonoBehaviour
     // no catching this soon after the intro ends
     public float startGraceSeconds = 1f;
 
+    [Header("Animation")]
+    // agent speed under this plays the idle clip
+    public float idleSpeedThreshold = 0.1f;
+    // agent speed where the run clip plays at normal speed, faster or slower scales it
+    public float runClipSpeed = 1.6f;
+    // seconds to blend between idle and run
+    public float animBlendSeconds = 0.15f;
+
     [Header("Events")]
     public UnityEvent OnCaughtPlayer = new UnityEvent();
 
@@ -54,7 +62,13 @@ public class CatEnemy : MonoBehaviour
     public float debugBearSpeed;
     public bool debugBoosted;
 
+    // state names in Controller_CartoonAnimal_Cat, same as the clip names
+    private static readonly int IdleState = Animator.StringToHash("A_CartoonAnimal-Cat_Idle");
+    private static readonly int RunState = Animator.StringToHash("A_CartoonAnimal-Cat__Run");
+
     private NavMeshAgent _agent;
+    private Animator[] _animators;
+    private bool _runPlaying;
     private FloorTimer _floorTimer;
     private Transform _player;
     private Renderer[] _renderers;
@@ -83,7 +97,8 @@ public class CatEnemy : MonoBehaviour
         Rigidbody body = GetComponent<Rigidbody>();
         if (body != null) body.isKinematic = true;
 
-        foreach (Animator animator in GetComponentsInChildren<Animator>())
+        _animators = GetComponentsInChildren<Animator>();
+        foreach (Animator animator in _animators)
         {
             animator.applyRootMotion = false;
         }
@@ -101,6 +116,9 @@ public class CatEnemy : MonoBehaviour
             enabled = false;
             return;
         }
+
+        // controller starts on the run clip, so begin standing
+        SetRunning(false, 0f);
 
         _homePos = transform.position;
         _agent.speed = patrolSpeed;
@@ -187,6 +205,48 @@ public class CatEnemy : MonoBehaviour
         debugDistance = dist;
         debugPath = _agent.pathStatus;
         debugBoosted = boosted;
+
+        UpdateAnimation();
+    }
+
+    // idle when the agent is stopped, run when it moves, run clip speed follows the agent speed
+    private void UpdateAnimation()
+    {
+        float speed = _agent.velocity.magnitude;
+        bool running = speed > idleSpeedThreshold;
+
+        if (running != _runPlaying)
+        {
+            SetRunning(running, animBlendSeconds);
+        }
+
+        float playback = 1f;
+        if (running)
+        {
+            playback = Mathf.Clamp(speed / Mathf.Max(runClipSpeed, 0.01f), 0.6f, 2f);
+        }
+
+        foreach (Animator animator in _animators)
+        {
+            animator.speed = playback;
+        }
+    }
+
+    private void SetRunning(bool running, float blend)
+    {
+        _runPlaying = running;
+        int state = running ? RunState : IdleState;
+
+        foreach (Animator animator in _animators)
+        {
+            // skip animators that use another controller
+            if (!animator.HasState(0, state))
+            {
+                continue;
+            }
+
+            animator.CrossFadeInFixedTime(state, blend);
+        }
     }
 
     // same lookup as VacuumEnemy: the Player tag marks the body that actually moves

@@ -385,15 +385,15 @@ public class CollectibleManager : MonoBehaviour
         string hint;
         if (NightmareMode.Enabled && Missing > 0)
         {
-            hint = "Find " + Missing + " more toy" + (Missing == 1 ? "" : "s") + ", then get to the bedroom";
+            hint = "Find " + Missing + " more toy" + (Missing == 1 ? "" : "s") + ", then reach the pillows";
         }
         else if (NightmareMode.Enabled)
         {
-            hint = "Every toy found, get to the bedroom";
+            hint = "Every toy found, reach the pillows";
         }
         else
         {
-            hint = "Get to the bedroom to win";
+            hint = "Reach the pillows to win";
         }
 
         // flashes red for a moment after the bear was turned away
@@ -414,56 +414,6 @@ public class CollectibleManager : MonoBehaviour
         GUI.Label(new Rect(hintRect.x + 1.5f, hintRect.y + 1.5f, hintRect.width, hintRect.height), hint, hintStyle);
         hintStyle.normal.textColor = hintColor;
         GUI.Label(hintRect, hint, hintStyle);
-    }
-
-    // floor bar rect, found on first use
-    private RectTransform _floorBar;
-
-    // reusable corner array so no garbage each frame
-    private readonly Vector3[] _barCorners = new Vector3[4];
-
-    // left edge and bottom edge of the floor bar in OnGUI pixels, y counts down from the top
-    // false when the scene has no floor bar, caller keeps its default spot
-    private bool GetFloorBarEdges(out float left, out float bottom)
-    {
-        left = 0f;
-        bottom = 0f;
-
-        // look for the bar once, its background is the parent of the fill image
-        if (_floorBar == null)
-        {
-            FloorTimerUI barUi = FindAnyObjectByType<FloorTimerUI>();
-            if (barUi == null || barUi.fillImage == null)
-            {
-                return false;
-            }
-
-            RectTransform fill = barUi.fillImage.rectTransform;
-            _floorBar = fill.parent as RectTransform;
-            if (_floorBar == null)
-            {
-                _floorBar = fill;
-            }
-        }
-
-        // corner 0 is bottom left, in world space
-        _floorBar.GetWorldCorners(_barCorners);
-
-        // overlay canvas has no camera, other modes use the canvas camera
-        Canvas canvas = _floorBar.GetComponentInParent<Canvas>();
-        Camera cam = null;
-        if (canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
-        {
-            cam = canvas.rootCanvas.worldCamera;
-        }
-
-        // world corner to screen pixels, y counts up from the bottom
-        Vector2 bottomLeft = RectTransformUtility.WorldToScreenPoint(cam, _barCorners[0]);
-
-        // flip y so it counts down from the top like OnGUI
-        left = bottomLeft.x;
-        bottom = Screen.height - bottomLeft.y;
-        return true;
     }
 
     // floor bar rect, found on first use

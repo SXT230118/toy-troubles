@@ -8236,7 +8236,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChaseAtmosphere
   chaseTint: {r: 1, g: 0.25, b: 0.2, a: 1}
-  tintAmount: 0.35
+  tintAmount: 0
   dimFactor: 0.85
   vignetteAmount: 0.3
   pulseSpeed: 4

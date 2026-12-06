@@ -150,6 +150,9 @@ namespace ToyTroubles.Audio
             if (!_victory && _victoryMix <= 0f && _victorySource.isPlaying) _victorySource.Stop();
         }
 
+        // 0 normal, 1 full nightmare sound
+        float _nightmare;
+
         void Update()
         {
             UpdateVictory();
@@ -162,11 +165,17 @@ namespace ToyTroubles.Audio
             _muffle = Mathf.MoveTowards(_muffle, Muffled ? 1f : 0f, step);
 
             // slide the cutoff on a log scale so the change sounds even, not sudden at the end
-            float cutoff = Mathf.Exp(Mathf.Lerp(Mathf.Log(OpenCutoff), Mathf.Log(Mathf.Max(MuffledCutoff, 10f)), _muffle));
+            // nightmare mode eases in and out so flipping the switch does not click
+            _nightmare = Mathf.MoveTowards(_nightmare, NightmareMode.Enabled ? 1f : 0f, Time.unscaledDeltaTime * 1.5f);
+            _source.pitch = Mathf.Lerp(1f, NightmareMode.MusicPitch, _nightmare);
+
+            // open cutoff gets duller in nightmare mode
+            float openCutoff = Mathf.Lerp(OpenCutoff, NightmareMode.MusicCutoff, _nightmare);
+            float cutoff = Mathf.Exp(Mathf.Lerp(Mathf.Log(openCutoff), Mathf.Log(Mathf.Max(MuffledCutoff, 10f)), _muffle));
             if (_lowPass != null) _lowPass.cutoffFrequency = cutoff;
 
             float chase = Mathf.Lerp(1f, ChaseVolume, ChaseNoise.Level);
-            _source.volume = Volume * _fade * Mathf.Lerp(1f, MuffledVolume, _muffle) * chase * (1f - _victoryMix);
+            _source.volume = Volume * _fade * Mathf.Lerp(1f, MuffledVolume, _muffle) * chase * (1f - _victoryMix) * Mathf.Lerp(1f, NightmareMode.MusicVolume, _nightmare);
         }
 
         void OnDestroy()

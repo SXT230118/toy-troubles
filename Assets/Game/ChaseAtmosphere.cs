@@ -194,7 +194,14 @@ public class ChaseAtmosphere : MonoBehaviour
                 pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * pulseSpeed);
             }
 
-            _vignette.intensity.value = vignetteAmount * _blend * pulse;
+            // nightmare mode keeps a vignette on even when calm
+            float baseVignette = 0f;
+            if (NightmareMode.Enabled)
+            {
+                baseVignette = NightmareMode.VignetteBase;
+            }
+
+            _vignette.intensity.value = Mathf.Max(baseVignette, vignetteAmount * _blend * pulse);
         }
     }
 

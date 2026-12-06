@@ -27,7 +27,7 @@ public class FloorTimerUI : MonoBehaviour
     {
         if (timer == null)
         {
-            timer = FindFirstObjectByType<FloorTimer>();
+            timer = FindAnyObjectByType<FloorTimer>();
             if (timer == null) return;
         }
 

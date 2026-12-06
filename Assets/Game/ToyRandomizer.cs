@@ -24,6 +24,11 @@ public static class ToyRandomizer
     // scene already done, stops a double run
     private static ulong _doneScene = ulong.MaxValue;
 
+    // nightmare mode, a toy needs this much open air above it so the bear can stand there
+    // set from the bear body in Run, strict is off in the second pass
+    private static float _bearHeight = 0.5f;
+    private static bool _strictCeiling;
+
     // one place a toy can go
     private struct Spot
     {
@@ -127,6 +132,17 @@ public static class ToyRandomizer
         System.Random rng = new System.Random(seed);
         Shuffle(spots, rng);
 
+        // bear body height in the world, toys under lower furniture cannot be picked up
+        BearController bear = UnityEngine.Object.FindAnyObjectByType<BearController>();
+        if (bear != null)
+        {
+            CharacterController body = bear.GetComponent<CharacterController>();
+            if (body != null)
+            {
+                _bearHeight = Mathf.Max(0.2f, body.height * Mathf.Abs(body.transform.lossyScale.y));
+            }
+        }
+
         // turn the hand placed toys off, their places are free now
         for (int i = 0; i < originals.Count; i++)
         {
@@ -153,26 +169,47 @@ public static class ToyRandomizer
         List<GameObject> usedModels = new List<GameObject>();
         string log = "";
 
-        for (int s = 0; s < spots.Count && placed.Count < wanted; s++)
+        // first pass is strict in nightmare mode, spots with low furniture overhead are skipped
+        // second pass only runs when too few toys fit, and takes any spot that fits
+        HashSet<int> usedSpots = new HashSet<int>();
+        for (int pass = 0; pass < 2 && placed.Count < wanted; pass++)
         {
-            // first model in the shuffled order that fits this spot
-            for (int m = 0; m < models.Count; m++)
+            _strictCeiling = NightmareMode.Enabled && pass == 0;
+            for (int s = 0; s < spots.Count && placed.Count < wanted; s++)
             {
-                if (usedModels.Contains(models[m]))
+                if (usedSpots.Contains(s))
                 {
                     continue;
                 }
 
-                GameObject toy = TryPlace(models[m], spots[s], rng);
-                if (toy != null)
+                // first model in the shuffled order that fits this spot
+                for (int m = 0; m < models.Count; m++)
                 {
-                    placed.Add(toy);
-                    usedModels.Add(models[m]);
-                    log += "\n  " + toy.name + " at " + spots[s].label;
-                    break;
+                    if (usedModels.Contains(models[m]))
+                    {
+                        continue;
+                    }
+
+                    GameObject toy = TryPlace(models[m], spots[s], rng);
+                    if (toy != null)
+                    {
+                        placed.Add(toy);
+                        usedModels.Add(models[m]);
+                        usedSpots.Add(s);
+                        log += "\n  " + toy.name + " at " + spots[s].label;
+                        break;
+                    }
                 }
             }
+
+            // nightmare off has one pass only
+            if (!NightmareMode.Enabled)
+            {
+                break;
+            }
         }
+
+        _strictCeiling = false;
 
         if (placed.Count < wanted)
         {
@@ -192,7 +229,7 @@ public static class ToyRandomizer
             return;
         }
 
-        Debug.Log("ToyRandomizer: " + placed.Count + " toys, seed " + seed + log);
+        Debug.Log("ToyRandomizer: " + placed.Count + " toys, seed " + seed + ", bear height " + _bearHeight.ToString("0.00") + log);
     }
 
     // true when the pool entry loads, logs the slot number when it does not
@@ -337,7 +374,29 @@ public static class ToyRandomizer
 
         // enough rays found something to rest on
         float share = supported / (float)points.Length;
-        return share >= MinSupport;
+        if (share < MinSupport)
+        {
+            return false;
+        }
+
+        // low furniture overhead means the toy is wedged where the bear cannot stand
+        if (_strictCeiling)
+        {
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 origin = new Vector3(box.center.x, bottomY + 0.02f, box.center.z) + points[i];
+                RaycastHit[] above = Physics.RaycastAll(origin, Vector3.up, _bearHeight, ~0, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < above.Length; h++)
+                {
+                    if (!above[h].collider.transform.IsChildOf(toy.transform))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
     }
 
     // box around every mesh on an object, false when it has no mesh

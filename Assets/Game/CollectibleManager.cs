@@ -135,15 +135,43 @@ public class CollectibleManager : MonoBehaviour
         for (int i = 0; i < bySize.Count; i++)
         {
             Collectible toy = bySize[i];
-            int slot = PickSlot(bed, toy);
+
+            // one spot when it fits, several side by side on a shelf when it is too wide
+            List<int> group = new List<int>();
+            int slot = PickSlot(bed, toy, false);
+            if (slot >= 0)
+            {
+                group.Add(slot);
+            }
+            else
+            {
+                PickWideGroup(bed, toy, group);
+            }
+
+            // last resort on the shelf, the roomiest spot and the toy is shrunk to fit
+            if (group.Count == 0)
+            {
+                int roomiest = PickSlot(bed, toy, true);
+                if (roomiest >= 0)
+                {
+                    group.Add(roomiest);
+                }
+            }
 
             Vector3 spot;
             Quaternion facing;
-            if (slot >= 0)
+            if (group.Count > 0)
             {
-                _slotUsed[slot] = true;
-                spot = bed.slots[slot].position;
-                facing = bed.slots[slot].rotation;
+                // toy sits in the middle of the spots it takes
+                spot = Vector3.zero;
+                for (int g = 0; g < group.Count; g++)
+                {
+                    _slotUsed[group[g]] = true;
+                    spot += bed.slots[group[g]].position;
+                }
+
+                spot /= group.Count;
+                facing = bed.slots[group[0]].rotation;
             }
             else
             {
@@ -172,7 +200,8 @@ public class CollectibleManager : MonoBehaviour
 
     // free spot where the toy fits, tightest fit first so small toys leave the top for big ones
     // when nothing fits the roomiest free spot is used and the toy is shrunk to fit
-    private int PickSlot(DepositZone bed, Collectible toy)
+    // shrink false only looks for a spot the toy fits as it is
+    private int PickSlot(DepositZone bed, Collectible toy, bool shrink)
     {
         Vector3 size = toy.GetSize();
         float width = Mathf.Max(size.x, size.z);
@@ -208,12 +237,134 @@ public class CollectibleManager : MonoBehaviour
             return best;
         }
 
-        if (roomiest >= 0)
+        if (shrink && roomiest >= 0)
         {
             toy.ShrinkToFit(roomiestRoom, SlotWidth(bed, roomiest));
+            return roomiest;
         }
 
-        return roomiest;
+        return -1;
+    }
+
+    // a toy too wide for one spot takes spots side by side on one shelf
+    // looks at every run of free neighbors on a shelf, takes the shortest run that is wide enough
+    // group stays empty when no shelf has room for it
+    private void PickWideGroup(DepositZone bed, Collectible toy, List<int> group)
+    {
+        Vector3 size = toy.GetSize();
+        float width = Mathf.Max(size.x, size.z);
+
+        List<int> bestRun = null;
+        float bestRoom = float.MaxValue;
+        List<int> shelvesDone = new List<int>();
+
+        for (int i = 0; i < bed.slots.Length; i++)
+        {
+            if (bed.slots[i] == null || shelvesDone.Contains(i))
+            {
+                continue;
+            }
+
+            // spots of this shelf in a row
+            List<int> shelf = ShelfSlots(bed, i);
+            shelvesDone.AddRange(shelf);
+
+            // too tall for this shelf, more spots do not help
+            float room = SlotHeadroom(bed, i);
+            if (size.y > room || shelf.Count < 2)
+            {
+                continue;
+            }
+
+            // distance between neighbors, one spot is a bit narrower than that
+            float pitch = float.MaxValue;
+            for (int s = 1; s < shelf.Count; s++)
+            {
+                pitch = Mathf.Min(pitch, Vector3.Distance(bed.slots[shelf[s - 1]].position, bed.slots[shelf[s]].position));
+            }
+
+            for (int start = 0; start < shelf.Count - 1; start++)
+            {
+                for (int count = 2; start + count <= shelf.Count; count++)
+                {
+                    // every spot in the run must be free
+                    bool allFree = true;
+                    for (int k = 0; k < count; k++)
+                    {
+                        if (_slotUsed[shelf[start + k]])
+                        {
+                            allFree = false;
+                            break;
+                        }
+                    }
+
+                    if (!allFree)
+                    {
+                        break;
+                    }
+
+                    float span = Vector3.Distance(bed.slots[shelf[start]].position, bed.slots[shelf[start + count - 1]].position) + pitch - 0.02f;
+                    if (width > span)
+                    {
+                        continue;
+                    }
+
+                    // fewer spots first, then the tighter shelf
+                    bool better = bestRun == null || count < bestRun.Count || (count == bestRun.Count && room < bestRoom);
+                    if (better)
+                    {
+                        bestRun = shelf.GetRange(start, count);
+                        bestRoom = room;
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        if (bestRun != null)
+        {
+            group.AddRange(bestRun);
+        }
+    }
+
+    // every spot on the same shelf as one spot, ordered along the shelf
+    private List<int> ShelfSlots(DepositZone bed, int index)
+    {
+        float y = bed.slots[index].position.y;
+        List<int> shelf = new List<int>();
+        for (int s = 0; s < bed.slots.Length; s++)
+        {
+            if (bed.slots[s] != null && Mathf.Abs(bed.slots[s].position.y - y) <= 0.05f)
+            {
+                shelf.Add(s);
+            }
+        }
+
+        if (shelf.Count < 2)
+        {
+            return shelf;
+        }
+
+        // shelf direction runs between the two spots farthest apart
+        Vector3 axis = Vector3.right;
+        float farthest = -1f;
+        for (int a = 0; a < shelf.Count; a++)
+        {
+            for (int b = a + 1; b < shelf.Count; b++)
+            {
+                Vector3 offset = bed.slots[shelf[b]].position - bed.slots[shelf[a]].position;
+                offset.y = 0f;
+                if (offset.magnitude > farthest)
+                {
+                    farthest = offset.magnitude;
+                    axis = offset.normalized;
+                }
+            }
+        }
+
+        shelf.Sort((p, q) => Vector3.Dot(bed.slots[p].position, axis).CompareTo(Vector3.Dot(bed.slots[q].position, axis)));
+        return shelf;
     }
 
     // height free above the spot, the closest spot above it on another shelf sets the limit

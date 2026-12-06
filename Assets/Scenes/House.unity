@@ -3477,12 +3477,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CatEnemy
   patrolSpeed: 1
-  chaseSpeed: 2
-  sprintJumpBoostSpeed: 3.2
+  chaseSpeed: 1.6
+  sprintJumpBoostSpeed: 2.7
   patrolRadius: 3.5
   repickSeconds: 3
-  detectRange: 5.5
-  loseRange: 9
+  detectRange: 4
+  loseRange: 7
   repathInterval: 0.15
   airGraceSeconds: 0.8
   requireLineOfSight: 1
@@ -3491,7 +3491,7 @@ MonoBehaviour:
   jumpSpeedThreshold: 0.35
   boostHoldSeconds: 0.6
   sampleSeconds: 0.15
-  catchDistance: 0.7
+  catchDistance: 0.45
   catchHeight: 0.3
   touchPadding: 0.15
   startGraceSeconds: 1
@@ -8290,7 +8290,7 @@ MonoBehaviour:
   limitCarrying: 0
   carryLimit: 3
   minSpeedFactor: 0.75
-  secondsPerToy: 10
+  secondsPerToy: 20
   slowPerToy: 0.03
 --- !u!1 &880874112
 GameObject:

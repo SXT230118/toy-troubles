@@ -47,12 +47,17 @@ public class CatEnemy : MonoBehaviour
     public float startGraceSeconds = 1f;
 
     [Header("Animation")]
-    // agent speed under this plays the idle clip
+    // float parameters in the Kitty Animator Controller, copy the names exactly
+    // moveParameter: 0 stands, 1 walks. runParameter: 0 walks, 1 runs, leave empty if there is none
+    public string moveParameter = "Vert";
+    public string runParameter = "State";
+    // agent speed under this counts as standing still
     public float idleSpeedThreshold = 0.1f;
-    // agent speed where the run clip plays at normal speed, faster or slower scales it
-    public float runClipSpeed = 1.6f;
-    // seconds to blend between idle and run
-    public float animBlendSeconds = 0.15f;
+    // agent speed where each clip plays at normal speed, raise it if the feet slide
+    public float walkClipSpeed = 1.2f;
+    public float runClipSpeed = 2.2f;
+    // seconds to ease between idle, walk and run
+    public float paramDampSeconds = 0.1f;
 
     [Header("Events")]
     public UnityEvent OnCaughtPlayer = new UnityEvent();
@@ -65,13 +70,12 @@ public class CatEnemy : MonoBehaviour
     public float debugBearSpeed;
     public bool debugBoosted;
 
-    // state names in Controller_CartoonAnimal_Cat, same as the clip names
-    private static readonly int IdleState = Animator.StringToHash("A_CartoonAnimal-Cat_Idle");
-    private static readonly int RunState = Animator.StringToHash("A_CartoonAnimal-Cat__Run");
-
     private NavMeshAgent _agent;
     private Animator[] _animators;
-    private bool _runPlaying;
+    private int _moveHash;
+    private int _runHash;
+    private bool _hasMove;
+    private bool _hasRun;
     private FloorTimer _floorTimer;
     private Transform _player;
     private Renderer[] _renderers;
@@ -105,6 +109,25 @@ public class CatEnemy : MonoBehaviour
         {
             animator.applyRootMotion = false;
         }
+
+        // find out which of the two animator parameters the controller really has
+        _moveHash = Animator.StringToHash(moveParameter);
+        _runHash = Animator.StringToHash(runParameter);
+        foreach (Animator animator in _animators)
+        {
+            if (animator.runtimeAnimatorController == null) continue;
+
+            foreach (AnimatorControllerParameter p in animator.parameters)
+            {
+                if (p.nameHash == _moveHash) _hasMove = true;
+                if (p.nameHash == _runHash) _hasRun = true;
+            }
+        }
+
+        if (!_hasMove)
+        {
+            Debug.LogWarning("CatEnemy: no animator parameter named '" + moveParameter + "'. Check the Animation fields.", this);
+        }
     }
 
     void Start()
@@ -119,9 +142,6 @@ public class CatEnemy : MonoBehaviour
             enabled = false;
             return;
         }
-
-        // controller starts on the run clip, so begin standing
-        SetRunning(false, 0f);
 
         _homePos = transform.position;
         _agent.speed = patrolSpeed;
@@ -212,43 +232,27 @@ public class CatEnemy : MonoBehaviour
         UpdateAnimation();
     }
 
-    // idle when the agent is stopped, run when it moves, run clip speed follows the agent speed
+    // the blend tree picks idle, walk or run from two floats, the clip speed follows the agent speed
     private void UpdateAnimation()
     {
         float speed = _agent.velocity.magnitude;
-        bool running = speed > idleSpeedThreshold;
-
-        if (running != _runPlaying)
-        {
-            SetRunning(running, animBlendSeconds);
-        }
+        bool moving = speed > idleSpeedThreshold;
+        bool running = moving && _chasing;
 
         float playback = 1f;
-        if (running)
+        if (moving)
         {
-            playback = Mathf.Clamp(speed / Mathf.Max(runClipSpeed, 0.01f), 0.6f, 2f);
+            float reference = running ? runClipSpeed : walkClipSpeed;
+            playback = Mathf.Clamp(speed / Mathf.Max(reference, 0.01f), 0.6f, 2f);
         }
 
         foreach (Animator animator in _animators)
         {
+            if (animator.runtimeAnimatorController == null) continue;
+
+            if (_hasMove) animator.SetFloat(_moveHash, moving ? 1f : 0f, paramDampSeconds, Time.deltaTime);
+            if (_hasRun) animator.SetFloat(_runHash, running ? 1f : 0f, paramDampSeconds, Time.deltaTime);
             animator.speed = playback;
-        }
-    }
-
-    private void SetRunning(bool running, float blend)
-    {
-        _runPlaying = running;
-        int state = running ? RunState : IdleState;
-
-        foreach (Animator animator in _animators)
-        {
-            // skip animators that use another controller
-            if (!animator.HasState(0, state))
-            {
-                continue;
-            }
-
-            animator.CrossFadeInFixedTime(state, blend);
         }
     }
 

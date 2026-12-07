@@ -21,6 +21,10 @@ public static class FurnitureRandomizer
     // seed of the last run, shown on screen in nightmare mode
     public static int LastSeed;
 
+    // pieces and riders this run moved, turned or tipped, read by ToyRandomizer
+    // their colliders do not always cover the model, so toys are also checked against these models
+    public static readonly List<Transform> MovedPieces = new List<Transform>();
+
     // floor route check, see PrepareRoute
     private const float RouteCell = 0.15f;
     private static bool[] _staticGrid;
@@ -107,6 +111,8 @@ public static class FurnitureRandomizer
             return;
         }
 
+        MovedPieces.Clear();
+
         FurnitureLayout layout = Resources.Load<FurnitureLayout>("FurnitureLayout");
         if (layout == null || layout.pieces == null || layout.pieces.Length == 0)
         {
@@ -173,6 +179,20 @@ public static class FurnitureRandomizer
 
         // nightmare extras on top of the layout
         Nightmare(layout, items, rng);
+
+        // remember every piece that ended up somewhere new, with its riders
+        for (int i = 0; i < items.Count; i++)
+        {
+            Item item = items[i];
+            bool moved = (item.root.position - item.startPos).sqrMagnitude > 0.0001f || Quaternion.Angle(item.root.rotation, item.startRot) > 0.5f;
+            if (!moved)
+            {
+                continue;
+            }
+
+            MovedPieces.Add(item.root);
+            MovedPieces.AddRange(item.followers);
+        }
 
         // baked NavMesh has no holes for these pieces, so every piece gets a carving obstacle
         AddObstacles(items);

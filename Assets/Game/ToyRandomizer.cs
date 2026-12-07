@@ -101,11 +101,14 @@ public static class ToyRandomizer
         originals.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
 
         List<Spot> spots = new List<Spot>();
+        // boxes kept for the nightmare fallback, a switched off toy reports an empty box
+        Dictionary<Collectible, Bounds> originalBoxes = new Dictionary<Collectible, Bounds>();
         for (int i = 0; i < originals.Count; i++)
         {
             Bounds box;
             if (GetBounds(originals[i].gameObject, out box))
             {
+                originalBoxes[originals[i]] = box;
                 Spot spot = new Spot();
                 spot.center = new Vector2(box.center.x, box.center.z);
                 spot.bottomY = box.min.y;
@@ -211,6 +214,38 @@ public static class ToyRandomizer
         }
 
         _strictCeiling = false;
+
+        // nightmare mode moved the furniture, so the hand placed toys may now be inside it
+        // keep the toys that fit and only bring back hand placed toys whose spot is still clear
+        // every toy is needed to win, so one stuck inside furniture would make the run impossible
+        if (placed.Count < wanted && NightmareMode.Enabled)
+        {
+            int restored = 0;
+            int blocked = 0;
+            for (int i = 0; i < originals.Count && placed.Count + restored < wanted; i++)
+            {
+                Bounds box;
+                if (!originalBoxes.TryGetValue(originals[i], out box))
+                {
+                    continue;
+                }
+
+                // same shrunk box as Fits, so the surface under the toy does not count
+                Vector3 half = Vector3.Max(box.extents - new Vector3(0.04f, 0.05f, 0.04f), new Vector3(0.005f, 0.005f, 0.005f));
+                Bounds inner = new Bounds(box.center + new Vector3(0f, 0.02f, 0f), half * 2f);
+                if (InsideMovedFurniture(inner) || BlockedBySolid(originals[i].gameObject, inner))
+                {
+                    blocked++;
+                    continue;
+                }
+
+                originals[i].gameObject.SetActive(true);
+                restored++;
+            }
+
+            Debug.Log("ToyRandomizer: only " + placed.Count + " of " + wanted + " toys fit, brought back " + restored + " hand placed toys, left out " + blocked + " now inside furniture, seed " + seed + log);
+            return;
+        }
 
         if (placed.Count < wanted)
         {
@@ -346,6 +381,12 @@ public static class ToyRandomizer
             return false;
         }
 
+        // moved furniture whose colliders miss part of the model, the toy would sit inside it and could not be reached
+        if (InsideMovedFurniture(new Bounds(middle, half * 2f)))
+        {
+            return false;
+        }
+
         // five rays down, middle and the four corners pulled in a bit
         Vector3 reach = new Vector3(box.extents.x * 0.7f, 0f, box.extents.z * 0.7f);
         Vector3[] points =
@@ -398,6 +439,87 @@ public static class ToyRandomizer
         }
 
         return true;
+    }
+
+    // true when a solid collider other than the toy's own is inside the box
+    private static bool BlockedBySolid(GameObject toy, Bounds box)
+    {
+        Collider[] hits = Physics.OverlapBox(box.center, box.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (!hits[i].transform.IsChildOf(toy.transform))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // true when the box is inside the model of a piece FurnitureRandomizer moved this run
+    // each mesh is tested as its own box, turned with the mesh, so a tipped or turned piece fits snugly
+    // a toy resting on top of a piece does not count, only one inside or under it
+    private static bool InsideMovedFurniture(Bounds box)
+    {
+        List<Transform> moved = FurnitureRandomizer.MovedPieces;
+        for (int p = 0; p < moved.Count; p++)
+        {
+            if (moved[p] == null)
+            {
+                continue;
+            }
+
+            MeshFilter[] meshes = moved[p].GetComponentsInChildren<MeshFilter>();
+            for (int m = 0; m < meshes.Length; m++)
+            {
+                Mesh mesh = meshes[m].sharedMesh;
+                Renderer shown = meshes[m].GetComponent<Renderer>();
+                if (mesh == null || shown == null || !shown.enabled)
+                {
+                    continue;
+                }
+
+                // resting on top of this mesh
+                if (box.min.y >= shown.bounds.max.y - 0.05f)
+                {
+                    continue;
+                }
+
+                // quick reject before the turned test
+                if (!shown.bounds.Intersects(box))
+                {
+                    continue;
+                }
+
+                if (PointsInside(box, meshes[m].transform, mesh.bounds))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // tests a 3 by 3 by 3 grid of points in the box against a mesh box in the mesh's own space
+    private static bool PointsInside(Bounds box, Transform space, Bounds local)
+    {
+        for (int x = -1; x <= 1; x++)
+        {
+            for (int y = -1; y <= 1; y++)
+            {
+                for (int z = -1; z <= 1; z++)
+                {
+                    Vector3 point = box.center + Vector3.Scale(box.extents, new Vector3(x, y, z));
+                    if (local.Contains(space.InverseTransformPoint(point)))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     // box around every mesh on an object, false when it has no mesh

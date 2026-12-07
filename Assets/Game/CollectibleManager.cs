@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 using ToyTroubles.Player;
 
 // keeps count of toys the bear carries and has banked
@@ -134,6 +135,7 @@ public class CollectibleManager : MonoBehaviour
     // simple HUD under the floor bar, replace with real UI later
     void OnGUI()
     {
+
         // hide on the end screen
         if (GameManager.Instance != null && GameManager.Instance.Current != GameManager.State.Playing)
         {

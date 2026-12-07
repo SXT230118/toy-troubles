@@ -8,6 +8,7 @@ using ToyTroubles.Audio;
 public class PauseMenu : MonoBehaviour
 {
     public GameObject pausePanel;
+    public GameObject controlsPanel;
     public GameObject pauseButton;
     public GameObject resumeButton;   // first thing the controller highlights
     public Slider volumeSlider;
@@ -31,6 +32,7 @@ public class PauseMenu : MonoBehaviour
         Time.timeScale = 1f;
         pausePanel.SetActive(false);
         pauseButton.SetActive(true);
+        controlsPanel.SetActive(false);
     }
 
     // the UI only takes controller / keyboard input through an EventSystem; House has none, so add one
@@ -98,6 +100,7 @@ public class PauseMenu : MonoBehaviour
         prevVisible = Cursor.visible;
 
         pausePanel.SetActive(true);
+        controlsPanel.SetActive(true);
         pauseButton.SetActive(false);
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
@@ -115,6 +118,7 @@ public class PauseMenu : MonoBehaviour
         if (!paused) return;
         paused = false;
 
+        controlsPanel.SetActive(false);
         pausePanel.SetActive(false);
         pauseButton.SetActive(true);
         Time.timeScale = 1f;

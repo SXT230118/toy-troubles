@@ -536,15 +536,15 @@ public class CollectibleManager : MonoBehaviour
         string hint;
         if (NightmareMode.Enabled && Missing > 0)
         {
-            hint = "Find " + Missing + " more toy" + (Missing == 1 ? "" : "s") + ", then reach the pillows";
+            hint = "Find " + Missing + " more toy" + (Missing == 1 ? "" : "s") + ", then get to the pillows on the bed";
         }
         else if (NightmareMode.Enabled)
         {
-            hint = "Every toy found, reach the pillows";
+            hint = "Every toy found, get to the pillows on the bed";
         }
         else
         {
-            hint = "Reach the pillows to win";
+            hint = "Get to the pillows on the bed";
         }
 
         // flashes red for a moment after the bear was turned away

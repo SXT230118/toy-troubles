@@ -123,11 +123,7 @@ public static class NightmareMode
             RenderSettings.sun.intensity = RenderSettings.sun.intensity * 0.5f;
         }
 
-        // seed number in the corner
-        if (Object.FindAnyObjectByType<SeedLabel>() == null)
-        {
-            new GameObject("SeedLabel").AddComponent<SeedLabel>();
-        }
+        // seed number is no longer drawn on screen, it still prints to the Console, SeedLabel.cs is kept but unused
 
         // dark fog closing in
         RenderSettings.fog = true;

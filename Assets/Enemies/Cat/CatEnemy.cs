@@ -42,7 +42,7 @@ public class CatEnemy : MonoBehaviour
     public float catchDistance = 0.35f;
     public float catchHeight = 0.3f;
     // also caught when the bear is this close to the cat model, about the bear's radius
-    public float touchPadding = 0.15f;
+    public float touchPadding = 0.1f;
     // no catching this soon after the intro ends
     public float startGraceSeconds = 1f;
 
@@ -279,18 +279,44 @@ public class CatEnemy : MonoBehaviour
     }
 
     // true if the bear is right against the visible cat model
+    // uses each part's own mesh box, turned and stretched with the part, not Renderer.bounds
+    // Renderer.bounds sits square to the world, so it grew when the cat ran diagonally,
+    // and on a skinned mesh it is padded to fit every animation pose, far bigger than the cat
     private bool BearTouchesCat()
     {
         Vector3 bearBody = _player.position + Vector3.up * 0.1f;
         foreach (Renderer part in _renderers)
         {
-            if (part.enabled && part.bounds.SqrDistance(bearBody) <= touchPadding * touchPadding)
+            if (part == null || !part.enabled || !TryGetMeshBox(part, out Bounds box)) continue;
+
+            // nearest point of the box to the bear, worked out in the part's own space, measured in the world
+            Transform space = part.transform;
+            Vector3 nearest = space.TransformPoint(box.ClosestPoint(space.InverseTransformPoint(bearBody)));
+            if ((nearest - bearBody).sqrMagnitude <= touchPadding * touchPadding)
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    // the mesh's own box in the part's local space, the snug standing pose box
+    private static bool TryGetMeshBox(Renderer part, out Bounds box)
+    {
+        Mesh mesh = null;
+        if (part is SkinnedMeshRenderer skin)
+        {
+            mesh = skin.sharedMesh;
+        }
+        else
+        {
+            MeshFilter filter = part.GetComponent<MeshFilter>();
+            if (filter != null) mesh = filter.sharedMesh;
+        }
+
+        box = mesh != null ? mesh.bounds : default;
+        return mesh != null;
     }
 
     private void UpdateBoost()
@@ -406,5 +432,41 @@ public class CatEnemy : MonoBehaviour
         Gizmos.DrawWireSphere(transform.position, detectRange);
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, catchDistance);
+
+        // the touch hitbox BearTouchesCat really uses, turned with the cat
+        // orange is the mesh box, cyan is roughly where the bear's point counts as touching
+        // (the real edge has rounded corners, cyan is the box grown by touchPadding)
+        Renderer[] parts = _renderers;
+        if (parts == null || parts.Length == 0)
+        {
+            parts = GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (parts.Length == 0) parts = GetComponentsInChildren<MeshRenderer>();
+        }
+
+        Matrix4x4 oldMatrix = Gizmos.matrix;
+        foreach (Renderer part in parts)
+        {
+            if (part == null || !part.enabled || !TryGetMeshBox(part, out Bounds b)) continue;
+            Gizmos.matrix = part.transform.localToWorldMatrix;
+            Gizmos.color = new Color(1f, 0.55f, 0f);
+            Gizmos.DrawWireCube(b.center, b.size);
+
+            // padding is in world units, so divide by the part's scale on each axis
+            Vector3 scale = part.transform.lossyScale;
+            Vector3 pad = new Vector3(
+                touchPadding * 2f / Mathf.Max(Mathf.Abs(scale.x), 0.0001f),
+                touchPadding * 2f / Mathf.Max(Mathf.Abs(scale.y), 0.0001f),
+                touchPadding * 2f / Mathf.Max(Mathf.Abs(scale.z), 0.0001f));
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawWireCube(b.center, b.size + pad);
+        }
+        Gizmos.matrix = oldMatrix;
+
+        // the point on the bear that gets tested
+        if (_player != null)
+        {
+            Gizmos.color = Color.green;
+            Gizmos.DrawSphere(_player.position + Vector3.up * 0.1f, 0.03f);
+        }
     }
 }

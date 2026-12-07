@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 // nightmare mode switch on the title screen
 // makes itself in any scene that has the MainMenu, nothing to place
-// press N on the keyboard to flip it, the panel is only a display
+// press N on the keyboard or Y (north button) on a controller to flip it, the panel is only a display
 // look matches the rest of the UI, cream and brown with the bear head as the knob
 public class NightmareToggle : MonoBehaviour
 {
@@ -68,12 +68,17 @@ public class NightmareToggle : MonoBehaviour
         _slide = NightmareMode.Enabled ? 1f : 0f;
     }
 
-    // N key shortcut, and the knob slide
+    // N key and controller Y shortcut, and the knob slide
     void Update()
     {
         bool pressed = false;
 
         if (Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame)
+        {
+            pressed = true;
+        }
+
+        if (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame)
         {
             pressed = true;
         }
@@ -148,6 +153,18 @@ public class NightmareToggle : MonoBehaviour
         style.onFocused.textColor = color;
     }
 
+    // name of the top face button on the controller in use, Triangle on PlayStation, Y on everything else
+    // DualSense counts too, it is a kind of DualShockGamepad
+    private static string NorthButtonName()
+    {
+        if (Gamepad.current is UnityEngine.InputSystem.DualShock.DualShockGamepad)
+        {
+            return "Triangle";
+        }
+
+        return "Y";
+    }
+
     // shapes and font made on first use
     private void Prepare()
     {
@@ -188,7 +205,7 @@ public class NightmareToggle : MonoBehaviour
         GUIStyle hint = new GUIStyle(label);
         hint.fontSize = Mathf.RoundToInt(unit * 2f);
         SetTextColor(hint, new Color(Brown.r, Brown.g, Brown.b, 0.65f));
-        GUI.Label(new Rect(panel.x + unit * 3f, panel.y + unit * 4.4f, unit * 24f, unit * 3f), "press N", hint);
+        GUI.Label(new Rect(panel.x + unit * 3f, panel.y + unit * 4.4f, unit * 24f, unit * 3f), "press N or " + NorthButtonName(), hint);
 
         // track on the right, knob slides inside it
         float trackWidth = unit * 10.5f;

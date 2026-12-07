@@ -3493,7 +3493,7 @@ MonoBehaviour:
   sampleSeconds: 0.15
   catchDistance: 0.45
   catchHeight: 0.3
-  touchPadding: 0.15
+  touchPadding: 0.1
   startGraceSeconds: 1
   idleSpeedThreshold: 0.1
   runClipSpeed: 1.6

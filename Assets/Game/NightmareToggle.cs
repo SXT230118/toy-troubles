@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 // nightmare mode switch on the title screen
 // makes itself in any scene that has the MainMenu, nothing to place
-// click the switch, press N on the keyboard or Y (north button) on a controller
+// press N on the keyboard to flip it, the panel is only a display
 // look matches the rest of the UI, cream and brown with the bear head as the knob
 public class NightmareToggle : MonoBehaviour
 {
@@ -68,17 +68,12 @@ public class NightmareToggle : MonoBehaviour
         _slide = NightmareMode.Enabled ? 1f : 0f;
     }
 
-    // keyboard and controller shortcut, and the knob slide
+    // N key shortcut, and the knob slide
     void Update()
     {
         bool pressed = false;
 
         if (Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame)
-        {
-            pressed = true;
-        }
-
-        if (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame)
         {
             pressed = true;
         }
@@ -178,17 +173,9 @@ public class NightmareToggle : MonoBehaviour
         float unit = Screen.height * 0.01f;
 
         Rect panel = new Rect(unit * 2f, Screen.height - unit * 10f, unit * 40f, unit * 8f);
-        bool over = panel.Contains(Event.current.mousePosition);
-
-        // click anywhere on the panel flips the switch
-        if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && over)
-        {
-            NightmareMode.Enabled = !NightmareMode.Enabled;
-            Event.current.Use();
-        }
 
         GUI.color = Color.white;
-        GUI.DrawTexture(panel, over ? _panelHover : _panel);
+        GUI.DrawTexture(panel, _panel);
 
         // label and key hint on the left
         GUIStyle label = new GUIStyle(GUI.skin.label);
@@ -201,7 +188,7 @@ public class NightmareToggle : MonoBehaviour
         GUIStyle hint = new GUIStyle(label);
         hint.fontSize = Mathf.RoundToInt(unit * 2f);
         SetTextColor(hint, new Color(Brown.r, Brown.g, Brown.b, 0.65f));
-        GUI.Label(new Rect(panel.x + unit * 3f, panel.y + unit * 4.4f, unit * 24f, unit * 3f), "press N or Y", hint);
+        GUI.Label(new Rect(panel.x + unit * 3f, panel.y + unit * 4.4f, unit * 24f, unit * 3f), "press N", hint);
 
         // track on the right, knob slides inside it
         float trackWidth = unit * 10.5f;
